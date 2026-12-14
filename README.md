@@ -2,6 +2,8 @@
 
 **Every invoice gets its own Stellar address.** A freelancer bills a client abroad in USDC. The invoice carries a pay-in address that belongs to it alone, so a payment from any wallet lands on the right invoice without a memo, and the invoice marks itself paid.
 
+![The /try page: the client pays on the left, and the freelancer's copy stamps itself PAID on the right](docs/split-screen-paid.png)
+
 Built for Stellar Hacks: Full Orbit. **Testnet only.** The test USDC used here is issued by an Inlet testnet account, not by Circle.
 
 ## Who it is for
