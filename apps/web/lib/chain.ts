@@ -17,8 +17,10 @@ export const server = new rpc.Server(NETWORK.rpcUrl);
 /** Anything that can sign a transaction envelope for one address. */
 export interface Signer {
   address: string;
-  kind: "device" | "freighter";
+  kind: "device" | "freighter" | "passkey";
   sign(envelopeXdr: string): Promise<string>;
+  /** Smart accounts only: sign one authorization entry instead of the envelope. */
+  authorize?(entry: xdr.SorobanAuthorizationEntry, latestLedger: number): Promise<xdr.SorobanAuthorizationEntry>;
 }
 
 const READ_SOURCE = new Account(Keypair.random().publicKey(), "0");
@@ -69,6 +71,7 @@ export interface Sent {
 
 /** Builds, simulates (for contract calls), signs and submits one operation, then waits for it. */
 export async function send(signer: Signer, op: xdr.Operation, opts: { classic?: boolean } = {}): Promise<Sent> {
+  if (signer.authorize) return relay(signer, op);
   const account = await server.getAccount(signer.address);
   let tx = new TransactionBuilder(account, { fee: "1000000", networkPassphrase: NETWORK.passphrase })
     .addOperation(op)
@@ -185,4 +188,33 @@ export function watch(
   return () => {
     stopped = true;
   };
+}
+
+/**
+ * Smart-account path: simulate to learn which authorizations the call needs,
+ * have the wallet sign its own entries, and hand `{ func, auth }` to the
+ * testnet relayer, which pays the fee and submits.
+ */
+async function relay(signer: Signer, op: xdr.Operation): Promise<Sent> {
+  const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), "0"), { fee: "100", networkPassphrase: NETWORK.passphrase })
+    .addOperation(op)
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (!rpc.Api.isSimulationSuccess(sim)) throw new ChainError(explain(sim.error));
+  const latest = (await server.getLatestLedger()).sequence;
+  const auth = await Promise.all((sim.result?.auth ?? []).map((e) => signer.authorize!(e, latest)));
+  const body = (op as unknown as { body: { invokeHostFunctionOp: { hostFunction: xdr.HostFunction } } }).body;
+  const func = body.invokeHostFunctionOp.hostFunction;
+  const r = await fetch("/api/relay", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ func: func.toXDR("base64"), auth: auth.map((a) => a.toXDR("base64")) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.success) throw new ChainError(explain(j.error ?? "The relayer did not answer."));
+  const hash: string = j.data.hash;
+  const res = await server.getTransaction(hash);
+  if (res.status !== "SUCCESS") throw new ChainError("The transaction failed on-chain.");
+  return { hash, ledger: res.ledger, result: res.returnValue };
 }

@@ -1187,3 +1187,32 @@ code.mono {
 .vault-balance .hint {
   margin-top: var(--s2);
 }
+
+/* ---------- passkey sign-up ---------- */
+.setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.link-btn {
+  justify-self: start;
+  padding: var(--s1) 0;
+  border: 0;
+  background: none;
+  color: var(--carbon);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-btn:focus-visible {
+  outline: 2px solid var(--carbon);
+  outline-offset: 2px;
+}
+.banner.grant {
+  margin-bottom: var(--s4);
+}
+.banner.grant .btn {
+  margin-top: var(--s2);
+}

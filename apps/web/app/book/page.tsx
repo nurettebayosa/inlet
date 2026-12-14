@@ -3,6 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { docHash, encodeDoc, fromStroops, toStroops, type Invoice, type InvoiceDoc } from "@inlet/core";
 import { TOKENS, NETWORK, tokenBySac } from "@/lib/config";
 import { deviceSigner } from "@/lib/signers";
+import {
+  loadSession,
+  passkeySigner,
+  createPasskeyWallet,
+  connectPasskeyWallet,
+  grantVaultSession,
+  sessionUsable,
+  type Session,
+} from "@/lib/passkey";
 import { latestLedger, watch, ChainError, type Signer } from "@/lib/chain";
 import {
   ensureAccount,
@@ -46,15 +55,21 @@ export default function Book() {
   const [loaded, setLoaded] = useState<[number, number] | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Who am I, and do I have a vault yet?
+  const [session, setSession] = useState<Session | null>(null);
+  const [needsGrant, setNeedsGrant] = useState(false);
+
+  // Who am I, and do I have a vault yet? A passkey wallet saved on this device wins over the test account.
   useEffect(() => {
-    const s = deviceSigner("freelancer");
+    const saved = loadSession();
+    const s = saved ? passkeySigner(saved) : deviceSigner("freelancer");
+    setSession(saved);
     setSigner(s);
     findVault(s.address)
       .then((v) => {
         if (v) {
           setVault(v);
           setPhase("ready");
+          if (saved) latestLedger().then((l) => setNeedsGrant(!sessionUsable(saved, l)));
         } else setPhase("setup");
       })
       .catch((e) => {
@@ -180,6 +195,45 @@ export default function Book() {
     }
   }
 
+  /** Passkey sign-up: create the passkey and wallet, the vault, then the 30-day device rule. */
+  async function setupWithPasskey(existing: boolean) {
+    setPhase("loading");
+    try {
+      setStep(existing ? "Choose your passkey" : "Create a passkey for Inlet (1 of 3)");
+      const s = existing ? await connectPasskeyWallet(true) : await createPasskeyWallet("Inlet freelancer");
+      if (!s) throw new Error("No passkey wallet was chosen.");
+      const pk = passkeySigner(s);
+      setSigner(pk);
+      setSession(s);
+      setStep("Looking for your invoice book");
+      let v = await findVault(s.wallet);
+      if (!v) {
+        setStep("Approve your invoice book with your passkey (2 of 3)");
+        v = await createVault(pk);
+      }
+      setVault(v);
+      if (!sessionUsable(s, await latestLedger())) {
+        setStep("Let this device keep your book for 30 days (3 of 3)");
+        setSession(await grantVaultSession(s, v, await latestLedger()));
+      }
+      setPhase("ready");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase("error");
+    }
+  }
+
+  async function renewGrant() {
+    if (!session || !vault) return;
+    try {
+      setSession(await grantVaultSession(session, vault, await latestLedger()));
+      setNeedsGrant(false);
+      toast("This device can keep your book for the next 30 days.");
+    } catch (e) {
+      toast(`Not renewed: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return [...invoices.values()]
@@ -251,10 +305,19 @@ export default function Book() {
                   clients can pay from any wallet without a memo.
                 </p>
                 <p className="hint">
-                  This preview runs on testnet with a test account kept in this browser. Nothing here is real money.
+                  Testnet preview. Sign up with a passkey (your fingerprint, face or device PIN): no seed phrase, and Inlet pays the
+                  network fees. Or use a test account kept in this browser. Nothing here is real money.
                 </p>
-                <button className="btn" onClick={setup}>
-                  Create my invoice book
+                <div className="setup-actions">
+                  <button className="btn" onClick={() => setupWithPasskey(false)}>
+                    Sign up with a passkey
+                  </button>
+                  <button className="btn quiet" onClick={setup}>
+                    Use a test account instead
+                  </button>
+                </div>
+                <button className="link-btn" onClick={() => setupWithPasskey(true)}>
+                  I already have an Inlet passkey
                 </button>
               </>
             )}
@@ -280,6 +343,17 @@ export default function Book() {
       <TopBar vault={vault ?? undefined} />
       <main className="book">
         <section className="ledger" aria-label="Invoices">
+          {needsGrant && (
+            <div className="banner warn grant">
+              <Alert />
+              <div>
+                <p>This device can no longer write to your book on its own. New payments will not be recorded until you allow it again.</p>
+                <button className="btn quiet small" onClick={renewGrant}>
+                  Allow for 30 days with your passkey
+                </button>
+              </div>
+            </div>
+          )}
           <div className="ledger-tools">
             <button
               className="btn"
@@ -615,9 +689,14 @@ function VaultBalance({
   const toast = useToast();
   const [held, setHeld] = useState<{ sac: string; code: string; amount: bigint }[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  // Re-read whenever an invoice settles; the number of settled invoices is the trigger.
+  // Re-read whenever an invoice settles. The optimistic stamp marks an invoice paid before
+  // record_external lands, so the settled ledger is part of the trigger, not just the status.
   const settled = useMemo(
-    () => [...invoices.values()].filter((i) => i.status === "Paid" || i.status === "PaidExternal" || i.status === "Refunded").length,
+    () =>
+      [...invoices.values()]
+        .filter((i) => i.status !== "Open" && i.status !== "Cancelled")
+        .map((i) => `${i.id}:${i.status}:${i.settledLedger}`)
+        .join(","),
     [invoices],
   );
   const [tick, setTick] = useState(0);

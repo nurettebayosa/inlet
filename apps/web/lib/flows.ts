@@ -5,6 +5,7 @@ import { FACTORY, TOKENS } from "./config";
 import { accountExists, balances, friendbot, read, readNative, send, trustOp, ChainError, type Signer } from "./chain";
 
 export async function ensureAccount(signer: Signer, onStep?: (s: string) => void) {
+  if (signer.kind === "passkey") return; // a smart account is a contract; the relayer pays its fees
   if (await accountExists(signer.address)) return;
   if (signer.kind !== "device") throw new ChainError("This wallet's account does not exist on testnet yet. Fund it with Friendbot first.");
   onStep?.("Funding a test account with Friendbot");
@@ -14,7 +15,7 @@ export async function ensureAccount(signer: Signer, onStep?: (s: string) => void
 /** Adds a trustline for `tokenSac` if the account lacks one, without touching the faucet. */
 export async function ensureTrustline(signer: Signer, tokenSac: string, onStep?: (s: string) => void) {
   const token = TOKENS.find((t) => t.sac === tokenSac);
-  if (!token?.issuer) return;
+  if (!token?.issuer || signer.address.startsWith("C")) return; // contracts hold tokens without trustlines
   if (`${token.code}:${token.issuer}` in (await balances(signer.address))) return;
   onStep?.(`Adding ${token.code} to the account`);
   await send(signer, trustOp(token.code, token.issuer), { classic: true });
