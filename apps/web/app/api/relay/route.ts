@@ -22,6 +22,9 @@ const recent = new Map<string, number[]>();
 
 function overLimit(ip: string): boolean {
   const now = Date.now();
+  if (recent.size > 5000) {
+    for (const [key, times] of recent) if (now - times[times.length - 1] >= RATE_WINDOW_MS) recent.delete(key);
+  }
   const hits = (recent.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   hits.push(now);
   recent.set(ip, hits);
