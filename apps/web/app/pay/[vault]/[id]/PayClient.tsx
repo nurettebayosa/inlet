@@ -198,7 +198,7 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
                 <div className="pay-options" role="tabpanel">
                   <p>
                     Send exactly <strong>{fromStroops(invoice.amount, 2)} {code}</strong> to the address on the invoice. It belongs to this
-                    invoice only, so you do not need a memo. Your wallet must support Stellar's newer contract addresses (they start with W).
+                    invoice only, so you do not need a memo. Your wallet must accept addresses that start with W; Freighter does from version 5.52.
                   </p>
                   <button className="btn quiet" disabled={!!busy} onClick={() => pay("test", "address")}>
                     Try it with a test account

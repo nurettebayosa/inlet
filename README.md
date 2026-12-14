@@ -19,8 +19,10 @@ WDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEG AAAAAAAAAAAAJUNM
 
 A client can pay in two ways:
 
-1. **From any wallet or exchange**: a plain token `transfer` to the `W` address. The vault is not called. The token's own `transfer` event carries `to_muxed_id = 2`, and Inlet's book (or anyone watching the chain) matches it to invoice No. 2 within seconds. The freelancer's book then calls `record_external`, which only succeeds if the vault really holds that much money not yet booked to another invoice.
+1. **From a wallet or exchange**: a plain token `transfer` to the `W` address. The vault is not called. The token's own `transfer` event carries `to_muxed_id = 2`, and Inlet's book (or anyone watching the chain) matches it to invoice No. 2 within seconds. The freelancer's book then calls `record_external`, which only succeeds if the vault really holds that much money not yet booked to another invoice.
 2. **Through the pay page**: `pay(invoice, from, amount)`. The contract pulls exactly the invoice amount and closes the invoice in the same transaction, with the payer recorded on-chain.
+
+Can clients send to a `W` address today? Protocol 30 is live on mainnet and testnet (Horizon reported `current_protocol_version: 30` for both on 15 Dec 2026), and [Freighter 5.52.0](https://github.com/stellar/freighter/releases/tag/5.52.0) (7 Nov 2026) added "Send to muxed contract (W) addresses". Exchanges still have to add withdrawals to `W` addresses; until a client's exchange does, the pay page's `pay()` path works with any Stellar wallet.
 
 The invoice text (who bills whom, for what) is never stored by Inlet. It travels inside the pay link, and its SHA-256 is the invoice's `ref_hash` on-chain. The pay page checks the text in the link against that fingerprint and warns the client if anyone edited it. There is no database.
 
@@ -54,6 +56,7 @@ cp apps/web/.env.example apps/web/.env.local   # optional, see below
 npm run web                                     # http://localhost:3100
 ```
 
+- `/try`: both sides of one payment side by side. It sets up test accounts and a sample invoice; pay on the left and watch the invoice on the right get stamped, about 4 to 6 seconds after you press send.
 - `/book`: your invoice book. A testnet account is created in the browser, so no wallet is needed. Create an invoice and copy its pay link.
 - `/pay/<vault>/<id>`: what the client sees. Pay with Freighter, with a test account, or send from another wallet to the `W` address.
 - `/r/<vault>/<id>`: a public receipt read from the contract, with the command to check it yourself.
