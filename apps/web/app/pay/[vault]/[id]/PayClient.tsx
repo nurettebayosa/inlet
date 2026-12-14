@@ -111,6 +111,9 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
   const paid = invoice && (invoice.status === "Paid" || invoice.status === "PaidExternal");
   const w = valid ? invoiceAddress(vault, invoiceId) : "";
   const code = invoice ? tokenBySac(invoice.token)?.code ?? "tokens" : "";
+  // Only tokens Inlet knows can be paid from this page. An unknown "token" is a contract that
+  // would run inside the payer's signed call and could ask for more than this invoice.
+  const knownToken = !invoice || !!tokenBySac(invoice.token);
 
   return (
     <>
@@ -170,7 +173,19 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
             </div>
           )}
 
-          {invoice && invoice.status === "Open" && !arrived && (
+          {invoice && invoice.status === "Open" && !knownToken && (
+            <div className="banner bad" role="alert">
+              <Alert />
+              <div>
+                <p>
+                  <strong>This invoice asks for a token Inlet does not recognise.</strong>
+                </p>
+                <p>Paying it would run that token's own code with your signature, so this page will not do it. Ask the sender to bill you in USDC.</p>
+              </div>
+            </div>
+          )}
+
+          {invoice && invoice.status === "Open" && !arrived && knownToken && (
             <div className="panel">
               <h1 className="pay-title">
                 Pay {fromStroops(invoice.amount, 2)} {code}
