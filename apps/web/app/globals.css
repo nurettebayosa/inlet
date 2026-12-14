@@ -420,6 +420,10 @@ p {
   color: var(--muted);
 }
 @container (max-width: 520px) {
+  /* on a narrow sheet the stamp grows so its date and ledger stay readable */
+  .stamp-zone .stamp {
+    width: 68%;
+  }
   .sheet-head {
     flex-direction: column;
     gap: var(--s3);

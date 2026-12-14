@@ -37,7 +37,7 @@ npm install
 npm run demo
 ```
 
-It makes throwaway testnet accounts, gets a vault from the factory, opens two invoices, pays one through `pay()` and the other with a plain transfer to its `W` address, watches the chain for the transfer event, and records it. Part of a run from 15 Dec 2026:
+It makes throwaway testnet accounts, gets a vault from the factory, opens two invoices, pays one through `pay()` and the other with a plain transfer to its `W` address, watches the chain for the transfer event, and records it. Part of a run from 14 Dec 2026, 17:09 UTC:
 
 ```
 5. Client B pays #2 from a plain wallet: one transfer to the W address, no memo

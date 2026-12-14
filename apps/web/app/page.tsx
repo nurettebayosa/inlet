@@ -28,12 +28,12 @@ export default function Home() {
                 Watch one get paid
               </a>
             </div>
-            <p className="hint">Testnet preview: no wallet or sign-up needed to try it.</p>
+            <p className="hint">Testnet preview. Sign up with a passkey: no wallet, no seed phrase, no fees.</p>
           </div>
 
           <figure className="hero-sheet" aria-label="Sample invoice">
             <div className="sheet">
-              <Stamp date="15 DEC 2026" />
+              <Stamp date="14 DEC 2026" />
               <header className="sheet-head">
                 <h2 className="sheet-no">
                   <small>Invoice</small>
@@ -85,8 +85,8 @@ export default function Home() {
             <li>
               <h3>Create an invoice</h3>
               <p>
-                Your invoice book is a contract of your own on Stellar. Each new invoice gets a number, and its pay-in address is the
-                contract's address with that number folded in.
+                Sign up with a passkey; Inlet pays the network fees. Your invoice book is a contract of your own on Stellar. Each new
+                invoice gets a number, and its pay-in address is the contract's address with that number folded in.
               </p>
             </li>
             <li>
@@ -129,7 +129,8 @@ export default function Home() {
               <a className="mono small" href={`${NETWORK.explorer}/contract/${FACTORY}`} target="_blank" rel="noreferrer">
                 {FACTORY.slice(0, 8)}…{FACTORY.slice(-6)}
               </a>
-              . Run the whole flow from a terminal with <code className="mono">npm run demo</code>.
+              . Passkey wallets come from the Stellar Smart Account Kit, with a device key scoped to your vault for 30 days. Run the
+              whole flow from a terminal with <code className="mono">npm run demo</code>.
             </p>
           </div>
         </section>
