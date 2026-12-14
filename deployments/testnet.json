@@ -8,5 +8,6 @@
   "deployedAt": "2026-12-14T23:59:00+07:00",
   "evidence": {
     "invoice1001DirectTransferToW": "5fd591daf3f3a68131677238287082c84a06df48b07d5b6dababbcfa65547afd"
-  }
+  },
+  "wasmHash": "008f1a3d0a05bbd9d0463053890cf416a6b946b7f0b8052dec64c6d62d368343"
 }

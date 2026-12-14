@@ -3,9 +3,19 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
-  "engines": { "node": ">=22.18" },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "test": "npm test --workspaces --if-present && cargo test --quiet"
+    "test": "npm test --workspaces --if-present && cargo test --quiet",
+    "demo": "node scripts/demo.ts"
+  },
+  "dependencies": {
+    "@inlet/core": "*",
+    "@stellar/stellar-sdk": "17.4.0"
   }
 }
