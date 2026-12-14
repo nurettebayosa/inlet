@@ -1,0 +1,11 @@
+{
+  "name": "inlet",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "npm test --workspaces --if-present && cargo test --quiet"
+  }
+}
