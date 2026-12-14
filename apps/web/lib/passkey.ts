@@ -11,7 +11,7 @@ import {
   createCallContractContext,
   LEDGERS_PER_DAY,
 } from "smart-account-kit";
-import { NETWORK } from "./config";
+import { NETWORK, SMART_ACCOUNT } from "./config";
 import type { Signer } from "./chain";
 
 /**
@@ -25,13 +25,6 @@ import type { Signer } from "./chain";
  * this freelancer's vault contract, and nothing else, for 30 days. Anything
  * outside the vault still needs the passkey.
  */
-export const SMART_ACCOUNT = {
-  // stellar-accounts v0.8.0 account build and the verifiers that go with it
-  // (smart-account-kit docs/deployments-stellar-accounts-0.8-2026-10-25.md, demo/.env.example).
-  wasmHash: "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
-  webauthnVerifier: "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
-  ed25519Verifier: "CAAVTMCBXEIBPR64EAASKFXERVPYFZA2JYP5A3BG6PESWEFUJX5IHKN4",
-};
 const SESSION_DAYS = 30;
 const SESSION_KEY = "inlet:passkey-session";
 

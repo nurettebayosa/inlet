@@ -77,7 +77,7 @@ Asking for the passkey on every invoice would be tiring, and the book has to rec
 
 The account enforces the device rule (one contract, until it expires). Asking for the passkey on `withdraw` and `refund` is the app's choice: a rule cannot tell one vault function from another, so a stolen device key could still call them until the rule expires. The kit and the account contracts are unaudited, which is one more reason this stays on testnet.
 
-The relayer uses `INLET_SPONSOR_SECRET` when set. Without it, it funds a fresh testnet account from Friendbot the first time it relays, so passkeys work from a clean clone.
+The relayer only pays for Inlet's own traffic: deploying a smart account of the expected build, and calls on the factory, on vaults and on smart accounts of that build, at most 40 requests per address per 10 minutes. It uses `INLET_SPONSOR_SECRET` when set. Without it, it funds a fresh testnet account from Friendbot the first time it relays, so passkeys work from a clean clone.
 
 ### Test USDC
 

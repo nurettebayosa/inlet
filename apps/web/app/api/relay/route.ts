@@ -1,5 +1,5 @@
-import { Keypair, Operation, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
-import { NETWORK } from "@/lib/config";
+import { Address, Keypair, Operation, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { NETWORK, FACTORY, VAULT_WASM_HASH, SMART_ACCOUNT } from "@/lib/config";
 
 /**
  * Testnet fee sponsor for passkey wallets. A smart account has no sequence
@@ -7,13 +7,59 @@ import { NETWORK } from "@/lib/config";
  * (`{ func, auth }`, the shape smart-account-kit's relayer client sends) in a
  * transaction from its own testnet account, pays the fee, and submits it.
  *
- * It only relays contract calls and contract deployments, and refuses any
- * whose resource fee is above a testnet-sized cap. It never signs for the
+ * It only pays for Inlet's own traffic: deploying a smart account of the
+ * expected build, and calls on Inlet's factory, on vaults, and on smart
+ * accounts of that build. It refuses calls above a testnet-sized resource fee
+ * and limits each client address to RATE_MAX requests per RATE_WINDOW_MS. It never signs for the
  * wallet: the authorization entries arrive already signed by the passkey or
  * the book's session key, and the network checks them.
  */
 const MAX_RESOURCE_FEE = 50_000_000n; // 5 XLM, far above what Inlet's calls use
+const RATE_MAX = 40;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
 const server = new rpc.Server(NETWORK.rpcUrl);
+const recent = new Map<string, number[]>();
+
+function overLimit(ip: string): boolean {
+  const now = Date.now();
+  const hits = (recent.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
+  hits.push(now);
+  recent.set(ip, hits);
+  return hits.length > RATE_MAX;
+}
+
+/** The WASM hash a contract runs, or null if it is not a WASM contract. */
+async function wasmOf(contract: string): Promise<string | null> {
+  try {
+    const entry = await server.getContractData(contract, xdr.ScVal.scvLedgerKeyContractInstance(), rpc.Durability.Persistent);
+    const v = entry.val as unknown as { contractData: { val: { instance: { executable: { wasmHash?: { toXDR(f: "hex"): string } } } } } };
+    return v.contractData.val.instance.executable.wasmHash?.toXDR("hex") ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Why Inlet will not pay for this call, or null if it will. */
+async function refusal(func: xdr.HostFunction): Promise<string | null> {
+  const f = func as unknown as {
+    type: string;
+    createContractV2?: { executable: { wasmHash?: { toXDR(f: "hex"): string } } };
+    invokeContract?: { contractAddress: xdr.ScAddress };
+  };
+  if (f.type === "hostFunctionTypeCreateContractV2") {
+    return f.createContractV2?.executable.wasmHash?.toXDR("hex") === SMART_ACCOUNT.wasmHash
+      ? null
+      : "Only Inlet passkey wallets can be deployed through this relayer.";
+  }
+  if (f.type === "hostFunctionTypeInvokeContract" && f.invokeContract) {
+    const target = Address.fromScAddress(f.invokeContract.contractAddress).toString();
+    if (target === FACTORY) return null;
+    const wasm = await wasmOf(target);
+    if (wasm === VAULT_WASM_HASH || wasm === SMART_ACCOUNT.wasmHash) return null;
+    return "This relayer only pays for calls on Inlet's contracts.";
+  }
+  return "Only contract calls and contract deployments are relayed.";
+}
 let queue: Promise<unknown> = Promise.resolve();
 
 const fail = (status: number, error: string, errorCode = "INVALID_PARAMS") =>
@@ -60,10 +106,10 @@ export async function POST(req: Request) {
   } catch {
     return fail(400, "The call is not valid XDR.", "INVALID_XDR");
   }
-  const kind = (func as unknown as { type: string }).type;
-  if (kind !== "hostFunctionTypeInvokeContract" && kind !== "hostFunctionTypeCreateContractV2") {
-    return fail(400, "Only contract calls and contract deployments are relayed.");
-  }
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  if (overLimit(ip)) return fail(429, "Too many requests from this address. Wait a few minutes.", "POOL_CAPACITY");
+  const why = await refusal(func);
+  if (why) return fail(403, why, "UNAUTHORIZED");
 
   // One transaction at a time from this server, so the sponsor's sequence numbers never collide.
   const job = queue.then(() => relay(key, func, auth));
