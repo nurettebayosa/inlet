@@ -11,8 +11,12 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "npm test --workspaces --if-present && cargo test --quiet",
-    "demo": "node scripts/demo.ts"
+    "demo": "node scripts/demo.ts",
+    "web": "npm run dev -w @inlet/web",
+    "build:contracts": "stellar contract build",
+    "test": "npm run test:ts && npm run test:rust",
+    "test:ts": "npm test -w @inlet/core && npm run typecheck -w @inlet/web",
+    "test:rust": "stellar contract build && cargo test --quiet"
   },
   "dependencies": {
     "@inlet/core": "*",

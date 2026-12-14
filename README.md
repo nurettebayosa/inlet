@@ -1,23 +1,118 @@
 # Inlet
 
-A pay-in address for every invoice, from one Stellar contract.
+**Every invoice gets its own Stellar address.** A freelancer bills a client abroad in USDC. The invoice carries a pay-in address that belongs to it alone, so a payment from any wallet lands on the right invoice without a memo, and the invoice marks itself paid.
 
-Inlet is for freelancers who bill clients abroad from countries where card processors don't serve them. Each invoice gets its own Stellar address (a CAP-84 muxed contract address, `W…`). The client pays USDC to that address from any wallet that supports Protocol 30, with no memo to forget. The invoice then marks itself paid.
+Built for Stellar Hacks: Full Orbit. **Testnet only.** The test USDC used here is issued by an Inlet testnet account, not by Circle.
 
-> Status: in active development for Stellar Hacks: Full Orbit. Testnet only. This README is updated as each part lands; anything not yet built is listed under "Not built yet".
+## Who it is for
+
+Freelancers in countries that card processors leave out. Stripe accounts in Indonesia, for example, [do not support cross-border transactions](https://support.stripe.com/questions/supported-payment-methods-currencies-and-businesses-for-stripe-accounts-in-indonesia), so an Indonesian illustrator cannot bill a studio in Germany through Stripe. Stablecoins fix the rails. What breaks next is matching: invoicing tools on Stellar match payments by memo, and the day a client forgets the memo the money lands with no invoice attached.
 
 ## How it works
 
-1. The freelancer has a vault contract. They create an invoice in it (token, amount, due date).
-2. The invoice's pay-in address is the vault's contract ID with the invoice number multiplexed in: `W = vault ‖ invoice_id`.
-3. The client pays in one of two ways:
-   - **Direct**: a standard SAC `transfer` to the `W` address. The token contract emits a `transfer` event carrying `to_muxed_id`, which identifies the invoice. No memo.
-   - **Through the vault**: calling `pay(invoice, from, amount)`. The contract pulls the funds and marks the invoice paid on-chain in the same transaction.
-4. For direct payments, the owner settles the invoice with `record_external`. The contract only accepts it if the vault actually holds that many unaccounted tokens.
+Each freelancer has a **vault**, a contract of their own made by the Inlet factory. Each invoice in it has a number, and its pay-in address is the vault's contract address with that number folded in: a CAP-84 muxed contract address (`W…`), new in Protocol 30.
+
+```
+WDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEG AAAAAAAAAAAAJUNM
+└─────── the vault, CDQ42…GIDG, as 32 bytes ────────┘ └ invoice No. 2 (u64) + checksum
+```
+
+A client can pay in two ways:
+
+1. **From any wallet or exchange**: a plain token `transfer` to the `W` address. The vault is not called. The token's own `transfer` event carries `to_muxed_id = 2`, and Inlet's book (or anyone watching the chain) matches it to invoice No. 2 within seconds. The freelancer's book then calls `record_external`, which only succeeds if the vault really holds that much money not yet booked to another invoice.
+2. **Through the pay page**: `pay(invoice, from, amount)`. The contract pulls exactly the invoice amount and closes the invoice in the same transaction, with the payer recorded on-chain.
+
+The invoice text (who bills whom, for what) is never stored by Inlet. It travels inside the pay link, and its SHA-256 is the invoice's `ref_hash` on-chain. The pay page checks the text in the link against that fingerprint and warns the client if anyone edited it. There is no database.
+
+## Try it
+
+### One command, in a terminal
+
+Needs Node 22.18 or newer.
+
+```bash
+npm install
+npm run demo
+```
+
+It makes throwaway testnet accounts, gets a vault from the factory, opens two invoices, pays one through `pay()` and the other with a plain transfer to its `W` address, watches the chain for the transfer event, and records it. Part of a run from 15 Dec 2026:
+
+```
+5. Client B pays #2 from a plain wallet: one transfer to the W address, no memo
+   token event: 250.00 USDC to the vault, to_muxed_id = 2
+   matched to invoice #2 3.9 s after client B pressed send
+6. The freelancer records it; the contract checks the money is really in the vault
+   #2: PaidExternal, payment tx 71a26d9dafc0ae5a1b90f3aa79f9fbdc09c094d2a0cebf59093056a89d5f95fc
+   vault holds 430.00 USDC, all of it matched to invoices
+```
+
+### The web app
+
+```bash
+npm install
+cp apps/web/.env.example apps/web/.env.local   # optional, see below
+npm run web                                     # http://localhost:3100
+```
+
+- `/book`: your invoice book. A testnet account is created in the browser, so no wallet is needed. Create an invoice and copy its pay link.
+- `/pay/<vault>/<id>`: what the client sees. Pay with Freighter, with a test account, or send from another wallet to the `W` address.
+- `/r/<vault>/<id>`: a public receipt read from the contract, with the command to check it yourself.
+
+When a transfer naming an open invoice reaches the vault, the book stamps that invoice paid as soon as the event is seen, then records it in the contract in the background.
+
+The test-USDC faucet needs the issuer's secret in `INLET_USDC_ISSUER_SECRET`. Without it, create invoices in XLM instead; everything else works the same.
+
+## On-chain (testnet)
+
+| What | ID |
+|---|---|
+| Factory | [`CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG`](https://stellar.expert/explorer/testnet/contract/CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG) |
+| Vault WASM hash | `c63bf25ca71951d6c3f957e3ed46f1f496b312280f5a9812b8e8414ab26da1cc` |
+| Test USDC (SAC) | [`CCNTCBEZ6CMF6WXM53HZUM7S7ZATQGH4HXPYPYIRSOWQGWIWKHHMNPNI`](https://stellar.expert/explorer/testnet/contract/CCNTCBEZ6CMF6WXM53HZUM7S7ZATQGH4HXPYPYIRSOWQGWIWKHHMNPNI) |
+| Demo vault | [`CDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEGIDG`](https://stellar.expert/explorer/testnet/contract/CDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEGIDG) |
+| Invoice paid through `pay()` | [`d38e1d07…61b0`](https://stellar.expert/explorer/testnet/tx/d38e1d076f299757dbff448dda76df50584d121827b5628fbe875158a49261b0) |
+| Invoice paid by a plain transfer to its `W` address | [`71a26d9d…95fc`](https://stellar.expert/explorer/testnet/tx/71a26d9dafc0ae5a1b90f3aa79f9fbdc09c094d2a0cebf59093056a89d5f95fc) |
+
+Everything is also in [`deployments/testnet.json`](deployments/testnet.json).
+
+## Repository
+
+```
+contracts/inlet_vault     the vault: invoices, pay, record_external, refund, withdraw (Rust, soroban-sdk 30)
+contracts/inlet_factory   one vault per owner, at an address derived from the owner
+packages/core             W addresses, amounts, event parsing, operation builders, invoice text and hash (TypeScript)
+apps/web                  Next.js app: invoice book, pay page, receipt, testnet faucet
+scripts/demo.ts           the one-command demo
+deployments/testnet.json  contract IDs and evidence transactions
+```
+
+## Tests
+
+```bash
+npm test          # TypeScript tests and web typecheck, then contract build and Rust tests
+```
+
+Rust tests need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/stellar-cli) (30.x) and the `wasm32v1-none` target, because the factory tests deploy the built vault WASM.
+
+- 23 vault tests: both payment paths, auth, wrong, late and double payments, a direct transfer to the `W` address carrying `to_muxed_id`, one deposit unable to settle two invoices, a muxed payer refused where a plain address is required, paging through 120 invoices, and a property test that booked funds never exceed the vault's balance whatever sequence of calls is made.
+- 4 factory tests: ownership, one vault per owner, predicted address, signature required.
+- 19 TypeScript tests, including parsing events captured from the testnet vault.
+- The suites were checked by breaking the code on purpose: disabling the funds check in `record_external` fails 3 tests; flipping the byte order of the invoice id in `W` addresses fails 3.
+
+## Design decisions and limits
+
+- **`record_external` is owner-only.** A contract cannot read events, so it cannot see which `W` address a transfer named. It checks the money is in the vault and not yet booked; the owner (in practice the freelancer's book, automatically) says which invoice it belongs to, and anyone can verify that against the transfer event. Opening this call to anyone would let a stranger attach one client's payment to another invoice.
+- **Booked funds.** The vault keeps, per token, the total of settled invoices minus what has left. Only booked money can be withdrawn or refunded, so a stray deposit is never swept into an invoice by accident.
+- **Muxed addresses never key storage.** Invoices are keyed by `u64`, as CAP-84 requires.
+- **Event window.** The book watches recent ledgers through RPC `getEvents`. A payment older than the RPC's retention window still shows in the contract once recorded, but the book will not find it on its own.
+- **Browser test accounts.** The web app keeps a testnet secret key in `localStorage` so anyone can try it without a wallet. That is fine for testnet and wrong for real money.
 
 ## Not built yet
 
-- Web app, indexer, one-command demo, passkey sign-in, cash-out.
+- Passkey sign-in (Smart Account Kit) with sponsored fees, replacing browser test accounts.
+- Cash-out through a SEP-24 anchor.
+- Mainnet and Circle USDC.
+- Webhooks for accounting tools.
 
 ## License
 
