@@ -13,6 +13,8 @@ import {
   createInvoice,
   recordExternal,
   cancelInvoice,
+  booked,
+  withdrawBooked,
 } from "@/lib/flows";
 import { loadDocs, saveDoc } from "@/lib/store";
 import { Sheet, invoiceNo, money } from "@/components/Sheet";
@@ -345,6 +347,7 @@ export default function Book() {
               {invoices.size === 0 ? "No invoices yet. Create one and send its link to your client." : "Nothing matches. Clear the search or pick All."}
             </p>
           )}
+          {signer && vault && <VaultBalance signer={signer} vault={vault} invoices={invoices} enqueue={enqueue} />}
           {rows.length > PAGE_SIZE && (
             <nav className="pager" aria-label="Pages">
               <button className="btn quiet small" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
@@ -590,5 +593,84 @@ function Composer({
       </div>
       <p className="hint">The text stays on this device and in the pay link. Only its fingerprint goes on-chain.</p>
     </form>
+  );
+}
+
+/**
+ * What the vault holds per token, all of it matched to settled invoices, and a
+ * way to move it to the freelancer's own account. Unmatched deposits are never
+ * counted here: the contract only lets booked money leave.
+ */
+function VaultBalance({
+  signer,
+  vault,
+  invoices,
+  enqueue,
+}: {
+  signer: Signer;
+  vault: string;
+  invoices: Map<string, Invoice>;
+  enqueue: <T>(job: () => Promise<T>) => Promise<T>;
+}) {
+  const toast = useToast();
+  const [held, setHeld] = useState<{ sac: string; code: string; amount: bigint }[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  // Re-read whenever an invoice settles; the number of settled invoices is the trigger.
+  const settled = useMemo(
+    () => [...invoices.values()].filter((i) => i.status === "Paid" || i.status === "PaidExternal" || i.status === "Refunded").length,
+    [invoices],
+  );
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    Promise.all(TOKENS.map(async (t) => ({ sac: t.sac, code: t.code, amount: await booked(vault, t.sac).catch(() => 0n) }))).then((r) => {
+      if (live) setHeld(r.filter((x) => x.amount > 0n));
+    });
+    return () => {
+      live = false;
+    };
+  }, [vault, settled, tick]);
+
+  if (held.length === 0) return null;
+  return (
+    <div className="vault-balance">
+      <p className="vault-balance-head">In your vault</p>
+      <ul>
+        {held.map((h) => (
+          <li key={h.sac}>
+            <span className="row-amt">
+              {fromStroops(h.amount, 2)} {h.code}
+            </span>
+            <button
+              className="btn quiet small"
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy(h.sac);
+                try {
+                  const res = await enqueue(() => withdrawBooked(signer, vault, h.sac, h.amount));
+                  toast(
+                    <>
+                      Moved {fromStroops(h.amount, 2)} {h.code} to your account.{" "}
+                      <a href={`${NETWORK.explorer}/tx/${res.hash}`} target="_blank" rel="noreferrer">
+                        See the transfer
+                      </a>
+                    </>,
+                  );
+                  setTick((n) => n + 1);
+                } catch (e) {
+                  toast(`Withdrawal failed: ${e instanceof Error ? e.message : e}`);
+                } finally {
+                  setBusy(null);
+                }
+              }}
+            >
+              {busy === h.sac ? <span className="spinner" /> : null} Withdraw
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">Only money matched to paid invoices can leave the vault.</p>
+    </div>
   );
 }

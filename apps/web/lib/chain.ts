@@ -48,6 +48,9 @@ const CONTRACT_ERRORS: Record<number, string> = {
   7: "The payment has not arrived in the vault yet.",
   8: "The vault does not hold that much settled money.",
   9: "Only a paid invoice can be refunded.",
+  // Raised by the token (Stellar Asset Contract), not the vault; the vault's own codes stop at 9.
+  10: "Not enough balance for this transfer.",
+  13: "The receiving account cannot hold that token yet. Add it first.",
 };
 
 export function explain(raw: string): string {

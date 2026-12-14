@@ -1157,3 +1157,33 @@ code.mono {
 .embed .pay {
   padding-top: var(--s4);
 }
+
+/* ---------- vault balance ---------- */
+.vault-balance {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 2px solid var(--ink);
+}
+.vault-balance-head {
+  font-weight: 800;
+  margin-bottom: var(--s2);
+}
+.vault-balance ul {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.vault-balance li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.vault-balance .row-amt {
+  font-weight: 700;
+  font-size: var(--t-md);
+}
+.vault-balance .hint {
+  margin-top: var(--s2);
+}

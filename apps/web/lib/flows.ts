@@ -11,6 +11,15 @@ export async function ensureAccount(signer: Signer, onStep?: (s: string) => void
   await friendbot(signer.address);
 }
 
+/** Adds a trustline for `tokenSac` if the account lacks one, without touching the faucet. */
+export async function ensureTrustline(signer: Signer, tokenSac: string, onStep?: (s: string) => void) {
+  const token = TOKENS.find((t) => t.sac === tokenSac);
+  if (!token?.issuer) return;
+  if (`${token.code}:${token.issuer}` in (await balances(signer.address))) return;
+  onStep?.(`Adding ${token.code} to the account`);
+  await send(signer, trustOp(token.code, token.issuer), { classic: true });
+}
+
 /** Makes sure `signer` can hold and has some of `tokenSac`; tops up test USDC from the faucet. */
 export async function ensureToken(signer: Signer, tokenSac: string, onStep?: (s: string) => void) {
   const token = TOKENS.find((t) => t.sac === tokenSac);
@@ -80,4 +89,10 @@ export const payToAddress = (signer: Signer, vault: string, inv: Invoice) =>
 
 export async function booked(vault: string, token: string): Promise<bigint> {
   return BigInt(await readNative<bigint>(vaultOps.booked(vault, token)));
+}
+
+/** Moves booked money (settled invoices only) from the vault to the signer's own account. */
+export async function withdrawBooked(signer: Signer, vault: string, token: string, amount: bigint) {
+  await ensureTrustline(signer, token);
+  return send(signer, vaultOps.withdraw(vault, token, signer.address, amount));
 }
