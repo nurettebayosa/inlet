@@ -2,12 +2,16 @@
   "network": "testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "networkPassphrase": "Test SDF Network ; September 2015",
-  "vault": "CCMKDKC42RLABUBODL4UXG4ARM2XALQI7RV2WC2RIKM4T5BYJJURQUQA",
-  "deployTx": "58a4a26722bc4c34f9061e0380ba71737dadbebbe3e5033a01f3c4201594c9b1",
+  "factory": "CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG",
+  "vaultWasmHash": "c63bf25ca71951d6c3f957e3ed46f1f496b312280f5a9812b8e8414ab26da1cc",
   "nativeSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-  "deployedAt": "2026-12-14T23:59:00+07:00",
-  "evidence": {
-    "invoice1001DirectTransferToW": "5fd591daf3f3a68131677238287082c84a06df48b07d5b6dababbcfa65547afd"
-  },
-  "wasmHash": "008f1a3d0a05bbd9d0463053890cf416a6b946b7f0b8052dec64c6d62d368343"
+  "deployedAt": "2026-12-15T00:07:00+07:00",
+  "history": [
+    {
+      "note": "v1 vault (caller-chosen ids), superseded by the factory deploy above",
+      "vault": "CCMKDKC42RLABUBODL4UXG4ARM2XALQI7RV2WC2RIKM4T5BYJJURQUQA",
+      "deployTx": "58a4a26722bc4c34f9061e0380ba71737dadbebbe3e5033a01f3c4201594c9b1",
+      "invoice1001DirectTransferToW": "5fd591daf3f3a68131677238287082c84a06df48b07d5b6dababbcfa65547afd"
+    }
+  ]
 }

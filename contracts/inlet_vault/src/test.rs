@@ -42,8 +42,10 @@ impl Setup {
         BytesN::from_array(&self.env, &[b; 32])
     }
 
+    /// Opens the next invoice and checks it got the id the test expects.
     fn open(&self, id: u64, amount: i128) {
-        self.vault().create_invoice(&id, &self.token, &amount, &0, &self.hash(1));
+        let got = self.vault().create_invoice(&self.token, &amount, &0, &self.hash(1));
+        assert_eq!(got, id);
     }
 
     /// The invoice's pay-in address: the vault's ID with `id` multiplexed in.
@@ -59,10 +61,10 @@ impl Setup {
 #[test]
 fn pay_settles_invoice_and_books_funds() {
     let s = Setup::new();
-    s.open(7, 250_0000000);
-    s.vault().pay(&7, &s.client_addr, &250_0000000);
+    s.open(1, 250_0000000);
+    s.vault().pay(&1, &s.client_addr, &250_0000000);
 
-    let inv = s.vault().invoice(&7);
+    let inv = s.vault().invoice(&1);
     assert_eq!(inv.status, Status::Paid);
     assert_eq!(inv.payer, Some(s.client_addr.clone()));
     assert!(inv.external_tx.is_none());
@@ -73,8 +75,8 @@ fn pay_settles_invoice_and_books_funds() {
 #[test]
 fn pay_emits_invoice_paid_event() {
     let s = Setup::new();
-    s.open(3, 10);
-    s.vault().pay(&3, &s.client_addr, &10);
+    s.open(1, 10);
+    s.vault().pay(&1, &s.client_addr, &10);
     let events = s.env.events().all().filter_by_contract(&s.vault);
     let last = events.events().last().unwrap();
     let xdr::ContractEventBody::V0(body) = &last.body;
@@ -82,7 +84,7 @@ fn pay_emits_invoice_paid_event() {
         body.topics[0],
         xdr::ScVal::Symbol(xdr::ScSymbol("invoice_paid".try_into().unwrap()))
     );
-    assert_eq!(body.topics[1], xdr::ScVal::U64(3));
+    assert_eq!(body.topics[1], xdr::ScVal::U64(1));
 }
 
 #[test]
@@ -115,7 +117,7 @@ fn pay_rejects_second_payment() {
 fn pay_rejects_after_due_date() {
     let s = Setup::new();
     s.env.ledger().set_timestamp(1_000);
-    s.vault().create_invoice(&1, &s.token, &100, &2_000, &s.hash(1));
+    s.vault().create_invoice(&s.token, &100, &2_000, &s.hash(1));
     s.env.ledger().set_timestamp(2_001);
     assert_eq!(s.vault().try_pay(&1, &s.client_addr, &100), Err(Ok(Error::PastDue)));
 }
@@ -127,21 +129,52 @@ fn pay_rejects_unknown_invoice() {
 }
 
 #[test]
-fn create_rejects_duplicate_and_non_positive_amount() {
+fn create_rejects_non_positive_amount_and_keeps_numbering() {
     let s = Setup::new();
     s.open(1, 100);
     assert_eq!(
-        s.vault().try_create_invoice(&1, &s.token, &5, &0, &s.hash(2)),
-        Err(Ok(Error::InvoiceExists))
-    );
-    assert_eq!(
-        s.vault().try_create_invoice(&2, &s.token, &0, &0, &s.hash(2)),
+        s.vault().try_create_invoice(&s.token, &0, &0, &s.hash(2)),
         Err(Ok(Error::InvalidAmount))
     );
     assert_eq!(
-        s.vault().try_create_invoice(&3, &s.token, &-5, &0, &s.hash(2)),
+        s.vault().try_create_invoice(&s.token, &-5, &0, &s.hash(2)),
         Err(Ok(Error::InvalidAmount))
     );
+    // Failed attempts do not use up an id.
+    s.open(2, 7);
+    assert_eq!(s.vault().invoice_count(), 2);
+}
+
+#[test]
+fn invoices_pages_through_every_invoice() {
+    let s = Setup::new();
+    assert_eq!(s.vault().invoices(&0, &10).len(), 0);
+    for id in 1..=120u64 {
+        s.open(id, id as i128);
+    }
+    let first = s.vault().invoices(&0, &10);
+    assert_eq!(first.len(), 10);
+    assert_eq!(first.get(0).unwrap().0, 1);
+    assert_eq!(first.get(9).unwrap().0, 10);
+    // Limit is capped.
+    let big = s.vault().invoices(&1, &1000);
+    assert_eq!(big.len(), PAGE_MAX);
+    // Walking pages visits every id exactly once.
+    let mut next = 1u64;
+    let mut seen = 0u64;
+    loop {
+        let page = s.vault().invoices(&next, &PAGE_MAX);
+        if page.is_empty() {
+            break;
+        }
+        for (id, inv) in page.iter() {
+            seen += 1;
+            assert_eq!(id, seen);
+            assert_eq!(inv.amount, id as i128);
+        }
+        next = page.last().unwrap().0 + 1;
+    }
+    assert_eq!(seen, 120);
 }
 
 #[test]
@@ -160,14 +193,14 @@ fn create_without_auth_fails() {
     let vault = env.register(InletVault, (owner,));
     let c = InletVaultClient::new(&env, &vault);
     let h = BytesN::from_array(&env, &[0; 32]);
-    assert!(c.try_create_invoice(&1, &token, &10, &0, &h).is_err());
+    assert!(c.try_create_invoice(&token, &10, &0, &h).is_err());
 }
 
 #[test]
 fn direct_transfer_to_w_address_carries_invoice_id() {
     let s = Setup::new();
-    s.open(4242, 12_345);
-    s.send_direct(4242, 12_345);
+    s.open(1, 12_345);
+    s.send_direct(1, 12_345);
 
     // The token's transfer event names the invoice in `to_muxed_id`.
     // (Read events first: `events().all()` only covers the last invocation.)
@@ -179,21 +212,21 @@ fn direct_transfer_to_w_address_carries_invoice_id() {
         .iter()
         .find(|e| e.key == xdr::ScVal::Symbol(xdr::ScSymbol("to_muxed_id".try_into().unwrap())))
         .expect("to_muxed_id present");
-    assert_eq!(muxed.val, xdr::ScVal::U64(4242));
+    assert_eq!(muxed.val, xdr::ScVal::U64(1));
     // The funds land in the vault's single balance, and the invoice stays
     // open until the owner records it.
     assert_eq!(s.token().balance(&s.vault), 12_345);
-    assert_eq!(s.vault().invoice(&4242).status, Status::Open);
+    assert_eq!(s.vault().invoice(&1).status, Status::Open);
 }
 
 #[test]
 fn record_external_settles_after_funds_arrive() {
     let s = Setup::new();
-    s.open(9, 500);
-    s.send_direct(9, 500);
-    s.vault().record_external(&9, &s.hash(0xab));
+    s.open(1, 500);
+    s.send_direct(1, 500);
+    s.vault().record_external(&1, &s.hash(0xab));
 
-    let inv = s.vault().invoice(&9);
+    let inv = s.vault().invoice(&1);
     assert_eq!(inv.status, Status::PaidExternal);
     assert_eq!(inv.external_tx, Some(s.hash(0xab)));
     assert!(inv.payer.is_none());
@@ -203,14 +236,14 @@ fn record_external_settles_after_funds_arrive() {
 #[test]
 fn record_external_refuses_without_funds() {
     let s = Setup::new();
-    s.open(9, 500);
+    s.open(1, 500);
     assert_eq!(
-        s.vault().try_record_external(&9, &s.hash(1)),
+        s.vault().try_record_external(&1, &s.hash(1)),
         Err(Ok(Error::FundsNotReceived))
     );
-    s.send_direct(9, 499);
+    s.send_direct(1, 499);
     assert_eq!(
-        s.vault().try_record_external(&9, &s.hash(1)),
+        s.vault().try_record_external(&1, &s.hash(1)),
         Err(Ok(Error::FundsNotReceived))
     );
 }
@@ -363,7 +396,7 @@ proptest! {
         let mut went_out: i128 = 0;
         for o in ops {
             match o {
-                Op::Open(i, a) => { let _ = s.vault().try_create_invoice(&(i as u64), &s.token, &(a as i128), &0, &s.hash(i)); }
+                Op::Open(i, a) => { let _ = s.vault().try_create_invoice(&s.token, &(a as i128), &0, &s.hash(i)); }
                 Op::Pay(i) => {
                     if let Ok(inv) = s.vault().try_invoice(&(i as u64)) {
                         let inv = inv.unwrap();

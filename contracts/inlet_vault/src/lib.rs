@@ -18,8 +18,11 @@
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, token, Address, BytesN,
-    Env, MuxedAddress,
+    Env, MuxedAddress, Vec,
 };
+
+/// Most invoices returned by one [`InletVault::invoices`] call.
+pub const PAGE_MAX: u32 = 50;
 
 /// About 30 days of ledgers at 5 s each.
 const TTL_THRESHOLD: u32 = 30 * 17_280;
@@ -60,6 +63,8 @@ pub struct Invoice {
 #[derive(Clone)]
 enum DataKey {
     Owner,
+    /// Number of invoices created so far; ids run 1..=count.
+    Count,
     Invoice(u64),
     Booked(Address),
 }
@@ -68,7 +73,6 @@ enum DataKey {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    InvoiceExists = 1,
     InvoiceNotFound = 2,
     InvalidAmount = 3,
     NotOpen = 4,
@@ -135,23 +139,21 @@ impl InletVault {
         read_owner(&env)
     }
 
-    /// Opens invoice `id`. Its pay-in address is this contract's ID muxed with `id`.
+    /// Opens the next invoice and returns its id (1, 2, 3, ...). Its pay-in
+    /// address is this contract's ID muxed with that id.
     pub fn create_invoice(
         env: Env,
-        id: u64,
         token: Address,
         amount: i128,
         due: u64,
         ref_hash: BytesN<32>,
-    ) -> Result<(), Error> {
+    ) -> Result<u64, Error> {
         read_owner(&env).require_auth();
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
-        let key = DataKey::Invoice(id);
-        if env.storage().persistent().has(&key) {
-            return Err(Error::InvoiceExists);
-        }
+        let id = Self::invoice_count(env.clone()) + 1;
+        env.storage().instance().set(&DataKey::Count, &id);
         let invoice = Invoice {
             token: token.clone(),
             amount,
@@ -165,7 +167,28 @@ impl InletVault {
         write_invoice(&env, id, &invoice);
         bump_instance(&env);
         InvoiceCreated { id, token, amount, due }.publish(&env);
-        Ok(())
+        Ok(id)
+    }
+
+    pub fn invoice_count(env: Env) -> u64 {
+        env.storage().instance().get(&DataKey::Count).unwrap_or(0)
+    }
+
+    /// Up to `limit` invoices (capped at [`PAGE_MAX`]) starting at id `start`,
+    /// newest last. Lets a dashboard page through every invoice straight from
+    /// the contract, with no indexer.
+    pub fn invoices(env: Env, start: u64, limit: u32) -> Vec<(u64, Invoice)> {
+        let mut out = Vec::new(&env);
+        let count = Self::invoice_count(env.clone());
+        let mut id = if start == 0 { 1 } else { start };
+        let limit = limit.min(PAGE_MAX);
+        while id <= count && out.len() < limit {
+            if let Ok(inv) = read_invoice(&env, id) {
+                out.push_back((id, inv));
+            }
+            id += 1;
+        }
+        out
     }
 
     /// Pays invoice `id` in full from `from` and settles it in one step.
