@@ -635,6 +635,45 @@ code.mono {
   display: grid;
   gap: var(--s4);
 }
+@media (max-height: 560px) {
+  .setup {
+    padding: var(--s2) var(--s3) var(--s5);
+  }
+  .setup-card {
+    gap: var(--s3);
+  }
+  .setup-card h1 {
+    font-size: var(--t-2xl);
+  }
+}
+@media (max-height: 560px) and (min-width: 700px) {
+  /* landscape phone: the explanation beside the actions */
+  .setup-card {
+    max-width: 760px;
+    grid-template-columns: 1.3fr 1fr;
+    align-items: start;
+  }
+  .setup-card h1,
+  .setup-card .banner {
+    grid-column: 1 / -1;
+  }
+  .setup-card > p:not(.hint),
+  .setup-card > p.hint {
+    grid-column: 1;
+  }
+  .setup-card .setup-actions,
+  .setup-card .link-btn {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .setup-card .setup-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .setup-card .link-btn {
+    grid-row: 3;
+  }
+}
 
 /* ---------- invoice book (dashboard) ---------- */
 .book {

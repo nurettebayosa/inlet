@@ -57,11 +57,29 @@ npm run web                                     # http://localhost:3100
 ```
 
 - `/try`: both sides of one payment side by side. It sets up test accounts and a sample invoice; pay on the left and watch the invoice on the right get stamped, about 4 to 6 seconds after you press send.
-- `/book`: your invoice book. A testnet account is created in the browser, so no wallet is needed. Create an invoice and copy its pay link.
+- `/book`: your invoice book. Sign up with a passkey, or use a test account kept in the browser. Create an invoice, copy its pay link, and withdraw what your paid invoices brought in.
 - `/pay/<vault>/<id>`: what the client sees. Pay with Freighter, with a test account, or send from another wallet to the `W` address.
 - `/r/<vault>/<id>`: a public receipt read from the contract, with the command to check it yourself.
 
 When a transfer naming an open invoice reaches the vault, the book stamps that invoice paid as soon as the event is seen, then records it in the contract in the background.
+
+### Passkey sign-up, no seed phrase, no fees
+
+A freelancer can sign up with a passkey (fingerprint, face or device PIN). Inlet creates an OpenZeppelin smart account for it with the [Stellar Smart Account Kit](https://github.com/stellar/smart-account-kit), and that account owns the vault. The freelancer never holds XLM: `/api/relay` wraps each call the account has signed (`{ func, auth }`) in a transaction from a testnet sponsor account and pays the fee.
+
+Asking for the passkey on every invoice would be tiring, and the book has to record transfers when they arrive. So at sign-up the passkey approves one more rule on the account: a key kept on this device may call this freelancer's vault, and no other contract, for 30 days. Measured on testnet with a virtual authenticator (15 Dec 2026):
+
+| Step | Passkey prompts | Time |
+|---|---|---|
+| Sign up: wallet, vault, 30-day device rule | 1 to create the passkey, then 2 | 22.8 s |
+| Create an invoice, detect a payment, record it | 0 | record lands 11.4 s after the client sends |
+| Withdraw to the smart account | 1 | 4.1 s |
+
+The account enforces the device rule (one contract, until it expires). Asking for the passkey on `withdraw` and `refund` is the app's choice: a rule cannot tell one vault function from another, so a stolen device key could still call them until the rule expires. The kit and the account contracts are unaudited, which is one more reason this stays on testnet.
+
+The relayer uses `INLET_SPONSOR_SECRET` when set. Without it, it funds a fresh testnet account from Friendbot the first time it relays, so passkeys work from a clean clone.
+
+### Test USDC
 
 The test-USDC faucet needs the issuer's secret in `INLET_USDC_ISSUER_SECRET`. Without it, create invoices in XLM instead; everything else works the same.
 
@@ -84,7 +102,7 @@ Everything is also in [`deployments/testnet.json`](deployments/testnet.json).
 contracts/inlet_vault     the vault: invoices, pay, record_external, refund, withdraw (Rust, soroban-sdk 30)
 contracts/inlet_factory   one vault per owner, at an address derived from the owner
 packages/core             W addresses, amounts, event parsing, operation builders, invoice text and hash (TypeScript)
-apps/web                  Next.js app: invoice book, pay page, receipt, testnet faucet
+apps/web                  Next.js app: invoice book, pay page, receipt, passkey sign-up, fee relayer, testnet faucet
 scripts/demo.ts           the one-command demo
 deployments/testnet.json  contract IDs and evidence transactions
 ```
@@ -108,11 +126,11 @@ Rust tests need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/
 - **Booked funds.** The vault keeps, per token, the total of settled invoices minus what has left. Only booked money can be withdrawn or refunded, so a stray deposit is never swept into an invoice by accident.
 - **Muxed addresses never key storage.** Invoices are keyed by `u64`, as CAP-84 requires.
 - **Event window.** The book watches recent ledgers through RPC `getEvents`. A payment older than the RPC's retention window still shows in the contract once recorded, but the book will not find it on its own.
-- **Browser test accounts.** The web app keeps a testnet secret key in `localStorage` so anyone can try it without a wallet. That is fine for testnet and wrong for real money.
+- **Keys in the browser.** The test-account option and the passkey wallet's 30-day device key both live in `localStorage`. That is fine for testnet and wrong for real money.
 
 ## Not built yet
 
-- Passkey sign-in (Smart Account Kit) with sponsored fees, replacing browser test accounts.
+- A spending policy on the device rule, so a stolen device key cannot withdraw.
 - Cash-out through a SEP-24 anchor.
 - Mainnet and Circle USDC.
 - Webhooks for accounting tools.
