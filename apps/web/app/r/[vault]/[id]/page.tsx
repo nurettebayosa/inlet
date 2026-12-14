@@ -18,13 +18,14 @@ async function ledgerTime(seq: number) {
 /**
  * Only vaults made by Inlet's factory get a receipt. Any contract can answer
  * `invoice()` with "Paid"; the factory's record of the owner's vault cannot be faked.
+ * Returns the owner when the vault is Inlet's, otherwise null.
  */
-async function madeByInlet(vault: string): Promise<boolean> {
+async function inletOwner(vault: string): Promise<string | null> {
   try {
     const owner = scValToNative(await read(vaultOps.owner(vault))) as string;
-    return scValToNative(await read(factoryOps.vaultOf(FACTORY, owner))) === vault;
+    return scValToNative(await read(factoryOps.vaultOf(FACTORY, owner))) === vault ? owner : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -59,10 +60,13 @@ export default async function Receipt({
   const { d } = await searchParams;
   const valid = StrKey.isValidContract(vault) && /^\d{1,20}$/.test(id);
   let invoice: Invoice | null = null;
-  const fromInlet = valid && (await madeByInlet(vault));
-  if (fromInlet) {
+  const [owner, raw] = valid
+    ? await Promise.all([inletOwner(vault), read(vaultOps.invoice(vault, BigInt(id))).catch(() => null)])
+    : [null, null];
+  const fromInlet = owner !== null;
+  if (fromInlet && raw) {
     try {
-      invoice = decodeInvoice(BigInt(id), scValToNative(await read(vaultOps.invoice(vault, BigInt(id)))));
+      invoice = decodeInvoice(BigInt(id), scValToNative(raw));
     } catch {
       invoice = null;
     }
@@ -90,7 +94,6 @@ export default async function Receipt({
   const paid = invoice.status === "Paid" || invoice.status === "PaidExternal";
   const [closedAt, tx] = paid ? await Promise.all([ledgerTime(invoice.settledLedger), paidTx(vault, invoice)]) : [null, null];
   const code = tokenBySac(invoice.token)?.code ?? "tokens";
-  const owner = scValToNative(await read(vaultOps.owner(vault))) as string;
 
   return (
     <>

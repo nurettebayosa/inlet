@@ -33,10 +33,11 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
       setProblem("This link is not a valid Inlet pay link. Ask the sender for a new one.");
       return;
     }
-    isInletVault(vault)
-      .then((ok) => {
+    Promise.all([isInletVault(vault), loadInvoice(vault, invoiceId).catch(() => null)])
+      .then(([ok, inv]) => {
         if (!ok) throw new Error("not-inlet");
-        return loadInvoice(vault, invoiceId);
+        if (!inv) throw new Error("no-invoice");
+        return inv;
       })
       .then(async (inv) => {
         setInvoice(inv);
