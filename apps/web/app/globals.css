@@ -829,15 +829,22 @@ code.mono {
 @media (max-width: 880px) {
   .book {
     grid-template-columns: 1fr;
+    gap: var(--s3);
     padding: 0 var(--s3) var(--s7);
   }
+  .desk {
+    margin-bottom: var(--s4);
+  }
+  /* phone and split screen: actions, then the open sheet, then the list */
   .ledger {
-    position: static;
-    max-height: none;
-    overflow: visible;
+    display: contents;
+  }
+  .ledger-tools {
+    order: -2;
   }
   .desk {
     order: -1;
+    padding-top: 0;
   }
 }
 
@@ -1077,8 +1084,18 @@ code.mono {
     gap: var(--s5);
   }
 }
-@media (max-height: 520px) and (min-width: 700px) {
+@media (max-height: 560px) and (min-width: 700px) {
   .hero {
-    padding: var(--s4) 0;
+    padding: var(--s3) 0 var(--s5);
+    gap: var(--s5);
+  }
+  .hero h1 {
+    font-size: clamp(2rem, 8vh, 3rem);
+  }
+  .hero-copy {
+    gap: var(--s3);
+  }
+  .lede {
+    font-size: var(--t-md);
   }
 }
