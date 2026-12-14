@@ -1,7 +1,7 @@
 import { StrKey, scValToNative, Address } from "@stellar/stellar-sdk";
-import { decodeDoc, decodeInvoice, docHash, vaultOps, invoiceAddress, type Invoice } from "@inlet/core";
+import { decodeDoc, decodeInvoice, docHash, vaultOps, factoryOps, invoiceAddress, type Invoice } from "@inlet/core";
 import { read, server } from "@/lib/chain";
-import { NETWORK, tokenBySac } from "@/lib/config";
+import { NETWORK, FACTORY, tokenBySac } from "@/lib/config";
 import { TopBar } from "@/components/TopBar";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { Alert, Shield, External } from "@/components/icons";
@@ -13,6 +13,19 @@ async function ledgerTime(seq: number) {
   const r = await fetch(`${NETWORK.horizonUrl}/ledgers/${seq}`, { cache: "no-store" });
   if (!r.ok) return null;
   return (await r.json()).closed_at as string;
+}
+
+/**
+ * Only vaults made by Inlet's factory get a receipt. Any contract can answer
+ * `invoice()` with "Paid"; the factory's record of the owner's vault cannot be faked.
+ */
+async function madeByInlet(vault: string): Promise<boolean> {
+  try {
+    const owner = scValToNative(await read(vaultOps.owner(vault))) as string;
+    return scValToNative(await read(factoryOps.vaultOf(FACTORY, owner))) === vault;
+  } catch {
+    return false;
+  }
 }
 
 /** For an invoice paid through the vault, find the transaction from the contract's own event. */
@@ -46,7 +59,8 @@ export default async function Receipt({
   const { d } = await searchParams;
   const valid = StrKey.isValidContract(vault) && /^\d{1,20}$/.test(id);
   let invoice: Invoice | null = null;
-  if (valid) {
+  const fromInlet = valid && (await madeByInlet(vault));
+  if (fromInlet) {
     try {
       invoice = decodeInvoice(BigInt(id), scValToNative(await read(vaultOps.invoice(vault, BigInt(id)))));
     } catch {
@@ -60,7 +74,11 @@ export default async function Receipt({
         <main className="pay">
           <div className="banner bad" role="alert">
             <Alert />
-            <p>No invoice with this number exists in that vault, so there is no receipt to show.</p>
+            <p>
+              {valid && !fromInlet
+                ? "This address is not an invoice book made by Inlet, so Inlet will not show a receipt for it."
+                : "No invoice with this number exists in that vault, so there is no receipt to show."}
+            </p>
           </div>
         </main>
       </>

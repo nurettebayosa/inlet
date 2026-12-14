@@ -5,7 +5,7 @@ import { decodeDoc, docHash, fromStroops, invoiceAddress, type Invoice, type Inv
 import { NETWORK, tokenBySac } from "@/lib/config";
 import { deviceSigner, freighterSigner } from "@/lib/signers";
 import { latestLedger, watch, type Signer } from "@/lib/chain";
-import { ensureAccount, ensureToken, loadInvoice, payThroughVault, payToAddress } from "@/lib/flows";
+import { ensureAccount, ensureToken, isInletVault, loadInvoice, payThroughVault, payToAddress } from "@/lib/flows";
 import { Sheet, invoiceNo, money } from "@/components/Sheet";
 import { TopBar } from "@/components/TopBar";
 import { Alert, Shield, Wallet, External } from "@/components/icons";
@@ -33,13 +33,23 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
       setProblem("This link is not a valid Inlet pay link. Ask the sender for a new one.");
       return;
     }
-    loadInvoice(vault, invoiceId)
+    isInletVault(vault)
+      .then((ok) => {
+        if (!ok) throw new Error("not-inlet");
+        return loadInvoice(vault, invoiceId);
+      })
       .then(async (inv) => {
         setInvoice(inv);
         if (doc) setVerify((await docHash(doc)) === inv.refHash ? "match" : "mismatch");
         else if (d) setVerify("mismatch");
       })
-      .catch(() => setProblem("No invoice with this number exists in that vault. Check the link with the sender."));
+      .catch((e) =>
+        setProblem(
+          e instanceof Error && e.message === "not-inlet"
+            ? "This link does not point to an invoice book made by Inlet. Do not pay it. Ask the sender for a link from their Inlet book."
+            : "No invoice with this number exists in that vault. Check the link with the sender.",
+        ),
+      );
   }, [vault, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Watch for this invoice being paid, by whatever route.

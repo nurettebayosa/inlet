@@ -45,6 +45,20 @@ export async function findVault(owner: string): Promise<string | null> {
   return v ?? null;
 }
 
+/**
+ * True when `vault` was made by Inlet's factory: the factory's vault for the
+ * owner this contract reports is this very address. A look-alike contract
+ * fails this, so the pay page never calls into it with the payer's signature.
+ */
+export async function isInletVault(vault: string): Promise<boolean> {
+  try {
+    const owner = await readNative<string>(vaultOps.owner(vault));
+    return (await findVault(owner)) === vault;
+  } catch {
+    return false;
+  }
+}
+
 export async function createVault(signer: Signer): Promise<string> {
   const res = await send(signer, factoryOps.createVault(FACTORY, signer.address));
   return Address.fromScVal(res.result!).toString();
