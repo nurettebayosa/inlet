@@ -13,5 +13,11 @@
       "deployTx": "58a4a26722bc4c34f9061e0380ba71737dadbebbe3e5033a01f3c4201594c9b1",
       "invoice1001DirectTransferToW": "5fd591daf3f3a68131677238287082c84a06df48b07d5b6dababbcfa65547afd"
     }
-  ]
+  ],
+  "testUsdc": {
+    "code": "USDC",
+    "issuer": "GDWMNL4ZMHIYONMVX5MFXODTT342PTINE7NYLSF22MEK6VNT2GNADVFI",
+    "sac": "CCNTCBEZ6CMF6WXM53HZUM7S7ZATQGH4HXPYPYIRSOWQGWIWKHHMNPNI",
+    "note": "Test stand-in for USDC issued by an Inlet testnet account (not Circle). The web faucet sends it."
+  }
 }
