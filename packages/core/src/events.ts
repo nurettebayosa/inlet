@@ -1,4 +1,5 @@
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
+import { toHex } from "./bytes.ts";
 
 /** The fields of an RPC `getEvents` entry this package reads. */
 export interface RawEvent {
@@ -91,7 +92,7 @@ export function parseVaultEvent(e: RawEvent): (VaultEvent & { txHash: string; le
   const name = symbol(e.topic[0]);
   const meta = { txHash: e.txHash, ledger: e.ledger };
   const data = (kind(e.value) === "scvMap" ? scValToNative(e.value) : {}) as Record<string, unknown>;
-  const hex = (v: unknown) => (v == null ? null : Buffer.from(v as Uint8Array).toString("hex"));
+  const hex = (v: unknown) => (v == null ? null : toHex(v as Uint8Array));
   switch (name) {
     case "invoice_created":
       return {

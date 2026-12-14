@@ -1,5 +1,6 @@
 import { Address, Operation, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { invoiceAddress } from "./address.ts";
+import { fromHex, toHex } from "./bytes.ts";
 
 /**
  * Operation builders for the Inlet contracts. They only build operations; the
@@ -10,7 +11,7 @@ const u64 = (n: bigint | number) => nativeToScVal(BigInt(n), { type: "u64" });
 const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
 const addr = (a: string) => new Address(a).toScVal();
 const bytes32 = (b: Uint8Array | string) => {
-  const buf = typeof b === "string" ? Buffer.from(b, "hex") : Buffer.from(b);
+  const buf = typeof b === "string" ? fromHex(b) : b;
   if (buf.length !== 32) throw new Error(`Expected 32 bytes, got ${buf.length}`);
   return nativeToScVal(buf, { type: "bytes" });
 };
@@ -65,7 +66,7 @@ export interface Invoice {
   settledLedger: number;
 }
 
-const hex = (v: unknown) => (v == null ? null : Buffer.from(v as Uint8Array).toString("hex"));
+const hex = (v: unknown) => (v == null ? null : toHex(v as Uint8Array));
 
 /** Turns the contract's `Invoice` struct (as `scValToNative` returns it) into a typed record. */
 export function decodeInvoice(id: bigint, raw: any): Invoice {
