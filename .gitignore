@@ -1,0 +1,24 @@
+# Rust
+target/
+**/test_snapshots/
+
+# Node
+node_modules/
+.next/
+dist/
+*.tsbuildinfo
+
+# Local state and secrets
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-journal
+.stellar/
+.demo/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
