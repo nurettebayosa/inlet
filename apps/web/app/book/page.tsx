@@ -78,7 +78,9 @@ export default function Book() {
   useEffect(() => {
     if (phase !== "ready" || !vault) return;
     refreshAll(vault).then((all) => {
-      if (all.length) setSelected((s) => s ?? all[all.length - 1].id.toString());
+      const focus = new URLSearchParams(location.search).get("focus");
+      if (focus && all.some((i) => i.id.toString() === focus)) setSelected(focus);
+      else if (all.length) setSelected((s) => s ?? all[all.length - 1].id.toString());
       else setComposing(true);
     });
   }, [phase, vault, refreshAll]);
@@ -478,7 +480,7 @@ function Composer({
       items: items.map((it, i) => ({ what: it.what.trim(), amount: fromStroops(parsed[i]!, 2) })),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
-    const dueTs = due ? BigInt(Math.floor(new Date(`${due}T23:59:59`).getTime() / 1000)) : 0n;
+    const dueTs = due ? BigInt(Math.floor(new Date(`${due}T23:59:59Z`).getTime() / 1000)) : 0n;
     try {
       await onCreate(doc, token, total, dueTs);
     } catch (e) {

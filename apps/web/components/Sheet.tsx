@@ -20,7 +20,20 @@ export function useLedgerDate(seq: number | undefined) {
     if (!seq) return;
     fetch(`${NETWORK.horizonUrl}/ledgers/${seq}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => j?.closed_at && setDate(new Date(j.closed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase()))
+      .then(
+        (j) =>
+          j?.closed_at &&
+          setDate(
+            new Date(j.closed_at)
+              .toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC", // the receipt and the explorer both show UTC
+              })
+              .toUpperCase(),
+          ),
+      )
       .catch(() => {});
   }, [seq]);
   return date;
@@ -28,7 +41,12 @@ export function useLedgerDate(seq: number | undefined) {
 
 export function dueText(due: bigint) {
   if (due === 0n) return "On receipt";
-  return new Date(Number(due) * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(Number(due) * 1000).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /**
@@ -55,8 +73,10 @@ export function Sheet({
   const paid = invoice.status === "Paid" || invoice.status === "PaidExternal";
   const code = tokenBySac(invoice.token)?.code ?? "tokens";
   return (
-    <article className={`sheet${landing ? " thud" : ""}`} aria-label={`Invoice ${invoiceNo(invoice.id)}`}>
-      {paid && <Stamp landing={landing} date={paidAt} ledger={invoice.settledLedger || undefined} />}
+    <article
+      className={`sheet${landing ? " thud" : ""}`}
+      aria-label={`Invoice ${invoiceNo(invoice.id)}`}
+    >
       <header className="sheet-head">
         <h2 className="sheet-no">
           <small>Invoice</small>
@@ -73,7 +93,9 @@ export function Sheet({
       <dl className="parties">
         <div>
           <dt>From</dt>
-          <dd>{doc?.from ?? <span className="muted">Not in this link</span>}</dd>
+          <dd>
+            {doc?.from ?? <span className="muted">Not in this link</span>}
+          </dd>
         </div>
         <div>
           <dt>Bill to</dt>
@@ -81,30 +103,40 @@ export function Sheet({
         </div>
       </dl>
 
-      {doc && doc.items.length > 0 && (
-        <table className="lines">
-          <thead>
-            <tr>
-              <th scope="col">Work</th>
-              <th scope="col" className="amt">
-                {code}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {doc.items.map((it, i) => (
-              <tr key={i}>
-                <td>{it.what}</td>
-                <td className="amt">{it.amount}</td>
+      {/* The stamp lands over the work and the total, as it would on paper. */}
+      <div className="stamp-zone">
+        {paid && (
+          <Stamp
+            landing={landing}
+            date={paidAt}
+            ledger={invoice.settledLedger || undefined}
+          />
+        )}
+        {doc && doc.items.length > 0 && (
+          <table className="lines">
+            <thead>
+              <tr>
+                <th scope="col">Work</th>
+                <th scope="col" className="amt">
+                  {code}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+            </thead>
+            <tbody>
+              {doc.items.map((it, i) => (
+                <tr key={i}>
+                  <td>{it.what}</td>
+                  <td className="amt">{it.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
 
-      <div className="total">
-        <span>Total</span>
-        <span className="amount">{money(invoice.amount, invoice.token)}</span>
+        <div className="total">
+          <span>Total</span>
+          <span className="amount">{money(invoice.amount, invoice.token)}</span>
+        </div>
       </div>
 
       {doc?.note && <p style={{ marginBottom: "var(--s5)" }}>{doc.note}</p>}
@@ -112,10 +144,16 @@ export function Sheet({
       {showPayin && !paid && invoice.status === "Open" && (
         <section className="payin" aria-label="Pay-in address">
           <div>
-            <p className="payin-label">Pay to this address. It belongs to this invoice only, so no memo is needed.</p>
+            <p className="payin-label">
+              Pay to this address. It belongs to this invoice only, so no memo
+              is needed.
+            </p>
             <Address value={w} />
           </div>
-          <Qr value={w} label={`QR code of the pay-in address for invoice ${invoiceNo(invoice.id)}`} />
+          <Qr
+            value={w}
+            label={`QR code of the pay-in address for invoice ${invoiceNo(invoice.id)}`}
+          />
         </section>
       )}
 

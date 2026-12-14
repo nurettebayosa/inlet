@@ -24,8 +24,8 @@ export default function Home() {
               <a className="btn" href="/book">
                 Open your invoice book
               </a>
-              <a className="btn quiet" href="#how">
-                How it works
+              <a className="btn quiet" href="/try">
+                Watch one get paid
               </a>
             </div>
             <p className="hint">Testnet preview: no wallet or sign-up needed to try it.</p>

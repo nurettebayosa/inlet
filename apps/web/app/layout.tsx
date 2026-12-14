@@ -13,6 +13,14 @@ export const viewport: Viewport = { themeColor: "#e7e9ec", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {/* Pages opened inside the try-out split screen drop their top bar. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if (new URLSearchParams(location.search).has("embed")) document.documentElement.classList.add("embed")`,
+          }}
+        />
+      </head>
       <body>
         <ToastProvider>{children}</ToastProvider>
       </body>
