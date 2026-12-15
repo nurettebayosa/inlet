@@ -12,7 +12,18 @@ import { Alert, Shield, Wallet, External } from "@/components/icons";
 
 type Verify = "match" | "mismatch" | "none";
 
-export function PayClient({ vault, id, d }: { vault: string; id: string; d: string | null }) {
+export function PayClient({
+  vault,
+  id,
+  d,
+  via = "here",
+}: {
+  vault: string;
+  id: string;
+  d: string | null;
+  /** Which tab opens first; /try opens on the plain transfer to the W address. */
+  via?: "here" | "anywhere";
+}) {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [doc] = useState<InvoiceDoc | null>(() => (d ? decodeDoc(d) : null));
   const [verify, setVerify] = useState<Verify>("none");
@@ -21,7 +32,7 @@ export function PayClient({ vault, id, d }: { vault: string; id: string; d: stri
   const [error, setError] = useState("");
   const [arrived, setArrived] = useState<string | null>(null);
   const [landing, setLanding] = useState(false);
-  const [mode, setMode] = useState<"here" | "anywhere">("here");
+  const [mode, setMode] = useState<"here" | "anywhere">(via);
   const invRef = useRef<Invoice | null>(null);
   invRef.current = invoice;
 

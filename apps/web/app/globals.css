@@ -1259,3 +1259,29 @@ code.mono {
 .banner.grant .btn {
   margin-top: var(--s2);
 }
+
+/* ---------- /try setup steps ---------- */
+.setup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+  font-size: var(--t-sm);
+}
+.setup-steps li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  gap: var(--s2);
+  align-items: center;
+}
+.setup-steps svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ok);
+}
+.setup-steps .secs {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

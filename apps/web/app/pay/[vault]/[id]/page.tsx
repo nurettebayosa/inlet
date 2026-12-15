@@ -7,9 +7,9 @@ export default async function PayPage({
   searchParams,
 }: {
   params: Promise<{ vault: string; id: string }>;
-  searchParams: Promise<{ d?: string }>;
+  searchParams: Promise<{ d?: string; via?: string }>;
 }) {
   const { vault, id } = await params;
-  const { d } = await searchParams;
-  return <PayClient vault={vault} id={id} d={d ?? null} />;
+  const { d, via } = await searchParams;
+  return <PayClient vault={vault} id={id} d={d ?? null} via={via === "address" ? "anywhere" : "here"} />;
 }
