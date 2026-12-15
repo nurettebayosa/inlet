@@ -30,6 +30,11 @@ The invoice text (who bills whom, for what) is never stored by Inlet. It travels
 
 ## Try it
 
+**Live on testnet: https://inlet-mauve.vercel.app**
+
+- [/try](https://inlet-mauve.vercel.app/try): both sides on one screen. Pay as the client on the left and watch the freelancer's copy stamp itself PAID on the right, in about 4 seconds.
+- [/book](https://inlet-mauve.vercel.app/book): sign up with a passkey (no wallet, no fees) and bill someone.
+
 ### One command, in a terminal
 
 Needs Node 22.18 or newer.
