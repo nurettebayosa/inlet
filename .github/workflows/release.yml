@@ -1,0 +1,66 @@
+# Verified contract build (SEP-55).
+#
+# On a version tag, build both contracts from that commit with the repository
+# stamped into their `contractmetav0` section (source_repo=github:<owner>/<repo>),
+# publish a GitHub build attestation over the exact files, and attach those
+# files to a release. The testnet contracts are deployed from the release
+# files, so their on-chain WASM hashes resolve to this workflow run:
+#   https://api.github.com/repos/<owner>/<repo>/attestations/sha256:<wasm hash>
+#
+# What this proves: this workflow, run on that commit, produced that WASM.
+# It says nothing about whether the code is safe.
+name: Release contracts
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the release and attach the WASM
+  id-token: write # sign the attestation
+  attestations: write # publish it
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rust with the wasm32v1-none target
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32v1-none
+          rustup default stable
+          rustc --version
+
+      - name: Stellar CLI 30.0.1 (checksum pinned)
+        run: |
+          curl -sSfL -o cli.tgz https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz
+          echo "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f  cli.tgz" | sha256sum -c -
+          tar -xzf cli.tgz -C /usr/local/bin stellar
+          rm cli.tgz
+          stellar --version
+
+      - name: Build both contracts, stamped with this repository
+        run: |
+          stellar contract build --meta source_repo=github:${{ github.repository }} --out-dir dist
+          cd dist
+          sha256sum inlet_vault.wasm inlet_factory.wasm | tee SHA256SUMS
+          stellar contract info meta --wasm inlet_vault.wasm
+          stellar contract info meta --wasm inlet_factory.wasm
+
+      - name: Attest the WASM files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/inlet_vault.wasm
+            dist/inlet_factory.wasm
+
+      - name: Release the attested files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/inlet_vault.wasm dist/inlet_factory.wasm dist/SHA256SUMS \
+            --verify-tag \
+            --title "Contracts $TAG" \
+            --notes "Built by this workflow from $GITHUB_SHA, with source_repo=github:$GITHUB_REPOSITORY in contractmetav0 and a GitHub build attestation over each WASM (SEP-55). Check one with: gh attestation verify inlet_vault.wasm --repo $GITHUB_REPOSITORY"
