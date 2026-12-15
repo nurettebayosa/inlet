@@ -48,12 +48,17 @@ jobs:
           stellar contract info meta --wasm inlet_vault.wasm
           stellar contract info meta --wasm inlet_factory.wasm
 
-      - name: Attest the WASM files
+      # One attestation per file: SEP-55 verifiers check subject[0] only, so a
+      # shared attestation would fail for every file but the first.
+      - name: Attest inlet_vault.wasm
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            dist/inlet_vault.wasm
-            dist/inlet_factory.wasm
+          subject-path: dist/inlet_vault.wasm
+
+      - name: Attest inlet_factory.wasm
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/inlet_factory.wasm
 
       - name: Release the attested files
         env:
