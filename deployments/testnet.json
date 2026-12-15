@@ -2,11 +2,24 @@
   "network": "testnet",
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "networkPassphrase": "Test SDF Network ; September 2015",
-  "factory": "CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG",
-  "vaultWasmHash": "c63bf25ca71951d6c3f957e3ed46f1f496b312280f5a9812b8e8414ab26da1cc",
+  "factory": "CDOH2XG6FKI5WXO7Q37CWNTLZQBKLA2BALTLNK2AG7C4SP4U7JTZEOXL",
+  "vaultWasmHash": "a84525e57ae9139923e5c4ae68d7b47f16dbc383499f4ff31d8165833a9ddc5c",
+  "factoryWasmHash": "fe92fda5427c76bc7bf48c5ca5f589e16f6dad32c3aeea8fa56bf13d195b9a49",
+  "verifiedBuild": {
+    "standard": "SEP-55",
+    "release": "https://github.com/nurettebayosa/inlet/releases/tag/v0.1.1",
+    "workflow": ".github/workflows/release.yml",
+    "note": "Both WASMs were deployed from the release files; their hashes resolve at https://api.github.com/repos/nurettebayosa/inlet/attestations/sha256:<hash>"
+  },
   "nativeSac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
-  "deployedAt": "2026-12-15T00:07:00+07:00",
+  "deployedAt": "2026-12-15T08:20:00+07:00",
   "history": [
+    {
+      "note": "factory v0.0 (local build, before verified builds), superseded by the attested v0.1.1 deploy above; its vaults are no longer served by the app",
+      "factory": "CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG",
+      "vaultWasmHash": "c63bf25ca71951d6c3f957e3ed46f1f496b312280f5a9812b8e8414ab26da1cc",
+      "deployedAt": "2026-12-15T00:07:00+07:00"
+    },
     {
       "note": "v1 vault (caller-chosen ids), superseded by the factory deploy above",
       "vault": "CCMKDKC42RLABUBODL4UXG4ARM2XALQI7RV2WC2RIKM4T5BYJJURQUQA",

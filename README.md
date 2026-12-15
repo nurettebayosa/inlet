@@ -15,8 +15,8 @@ Freelancers in countries that card processors leave out. Stripe accounts in Indo
 Each freelancer has a **vault**, a contract of their own made by the Inlet factory. Each invoice in it has a number, and its pay-in address is the vault's contract address with that number folded in: a CAP-84 muxed contract address (`W…`), new in Protocol 30.
 
 ```
-WDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEG AAAAAAAAAAAAJUNM
-└─────── the vault, CDQ42…GIDG, as 32 bytes ────────┘ └ invoice No. 2 (u64) + checksum
+WBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5I AAAAAAAAAAAAJJPU
+└─────── the vault, CBS6C…JV5K, as 32 bytes ────────┘ └ invoice No. 2 (u64) + checksum
 ```
 
 A client can pay in two ways:
@@ -44,14 +44,14 @@ npm install
 npm run demo
 ```
 
-It makes throwaway testnet accounts, gets a vault from the factory, opens two invoices, pays one through `pay()` and the other with a plain transfer to its `W` address, watches the chain for the transfer event, and records it. Part of a run from 14 Dec 2026, 17:09 UTC:
+It makes throwaway testnet accounts, gets a vault from the factory, opens two invoices, pays one through `pay()` and the other with a plain transfer to its `W` address, watches the chain for the transfer event, and records it. Part of a run from 15 Dec 2026, 01:14 UTC, against the verified-build contracts:
 
 ```
 5. Client B pays #2 from a plain wallet: one transfer to the W address, no memo
    token event: 250.00 USDC to the vault, to_muxed_id = 2
-   matched to invoice #2 3.9 s after client B pressed send
+   matched to invoice #2 4.0 s after client B pressed send
 6. The freelancer records it; the contract checks the money is really in the vault
-   #2: PaidExternal, payment tx 71a26d9dafc0ae5a1b90f3aa79f9fbdc09c094d2a0cebf59093056a89d5f95fc
+   #2: PaidExternal, payment tx c42aa0b7b881e6d1da01207d547ccc0404d8b0cdda93b4f073d740292288f09c
    vault holds 430.00 USDC, all of it matched to invoices
 ```
 
@@ -94,12 +94,25 @@ The test-USDC faucet needs the issuer's secret in `INLET_USDC_ISSUER_SECRET`. Wi
 
 | What | ID |
 |---|---|
-| Factory | [`CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG`](https://stellar.expert/explorer/testnet/contract/CAAT5G4VSMLNO4RII4QSFFHII6BX3FUXSK4HQBQM2EKMSZMEJ4T5LNNG) |
-| Vault WASM hash | `c63bf25ca71951d6c3f957e3ed46f1f496b312280f5a9812b8e8414ab26da1cc` |
+| Factory | [`CDOH2XG6FKI5WXO7Q37CWNTLZQBKLA2BALTLNK2AG7C4SP4U7JTZEOXL`](https://stellar.expert/explorer/testnet/contract/CDOH2XG6FKI5WXO7Q37CWNTLZQBKLA2BALTLNK2AG7C4SP4U7JTZEOXL) |
+| Factory WASM hash | `fe92fda5427c76bc7bf48c5ca5f589e16f6dad32c3aeea8fa56bf13d195b9a49` |
+| Vault WASM hash | `a84525e57ae9139923e5c4ae68d7b47f16dbc383499f4ff31d8165833a9ddc5c` |
 | Test USDC (SAC) | [`CCNTCBEZ6CMF6WXM53HZUM7S7ZATQGH4HXPYPYIRSOWQGWIWKHHMNPNI`](https://stellar.expert/explorer/testnet/contract/CCNTCBEZ6CMF6WXM53HZUM7S7ZATQGH4HXPYPYIRSOWQGWIWKHHMNPNI) |
-| Demo vault | [`CDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEGIDG`](https://stellar.expert/explorer/testnet/contract/CDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEGIDG) |
-| Invoice paid through `pay()` | [`d38e1d07…61b0`](https://stellar.expert/explorer/testnet/tx/d38e1d076f299757dbff448dda76df50584d121827b5628fbe875158a49261b0) |
-| Invoice paid by a plain transfer to its `W` address | [`71a26d9d…95fc`](https://stellar.expert/explorer/testnet/tx/71a26d9dafc0ae5a1b90f3aa79f9fbdc09c094d2a0cebf59093056a89d5f95fc) |
+| Demo vault | [`CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K`](https://stellar.expert/explorer/testnet/contract/CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K) |
+| Invoice paid through `pay()` | [`0345ca81…ed9e`](https://stellar.expert/explorer/testnet/tx/0345ca81fad9f52d305d097146c626d7dfec6ecd5dbe1783d6905184d224ed9e) |
+| Invoice paid by a plain transfer to its `W` address | [`c42aa0b7…f09c`](https://stellar.expert/explorer/testnet/tx/c42aa0b7b881e6d1da01207d547ccc0404d8b0cdda93b4f073d740292288f09c) |
+
+### Verified build (SEP-55)
+
+Both contracts on testnet were deployed from the files of release [v0.1.1](https://github.com/nurettebayosa/inlet/releases/tag/v0.1.1), which [`.github/workflows/release.yml`](.github/workflows/release.yml) built from that tag. Each WASM carries `source_repo=github:nurettebayosa/inlet` in its `contractmetav0` section and has its own GitHub build attestation. To check the factory yourself:
+
+```bash
+stellar contract fetch --id CDOH2XG6FKI5WXO7Q37CWNTLZQBKLA2BALTLNK2AG7C4SP4U7JTZEOXL --network testnet -o factory.wasm
+sha256sum factory.wasm   # fe92fda5427c76bc7bf48c5ca5f589e16f6dad32c3aeea8fa56bf13d195b9a49
+gh attestation verify factory.wasm --repo nurettebayosa/inlet
+```
+
+Without `gh`, `https://api.github.com/repos/nurettebayosa/inlet/attestations/sha256:<hash>` answers without a login. This shows which workflow run built the code on chain, from which commit. It is not an audit.
 
 Everything is also in [`deployments/testnet.json`](deployments/testnet.json).
 

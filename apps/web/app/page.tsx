@@ -4,7 +4,7 @@ import { TopBar } from "@/components/TopBar";
 import { Stamp } from "@/components/Stamp";
 
 // A real vault from the testnet demo; its invoice No. 2 was paid by a plain transfer to this address.
-const SAMPLE_VAULT = "CDQ42JFRTRUVIMRCDQLBKTBJWZDRYTXFFA5E7LZ75JG5AH7U6WJEGIDG";
+const SAMPLE_VAULT = "CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K";
 
 export default function Home() {
   const w = invoiceAddress(SAMPLE_VAULT, 2n);
@@ -33,7 +33,7 @@ export default function Home() {
 
           <figure className="hero-sheet" aria-label="Sample invoice">
             <div className="sheet">
-              <Stamp date="14 DEC 2026" />
+              <Stamp date="15 DEC 2026" />
               <header className="sheet-head">
                 <h2 className="sheet-no">
                   <small>Invoice</small>
