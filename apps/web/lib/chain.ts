@@ -132,13 +132,28 @@ export async function latestLedger() {
   return (await server.getLatestLedger()).sequence;
 }
 
+/** The oldest ledger whose events the RPC still keeps (about 7 days back on the public testnet RPC). */
+export async function oldestLedger() {
+  return (await server.getHealth()).oldestLedger;
+}
+
+/** The ledger an event cursor points at (the cursor starts with a TOID: ledger << 32 | tx << 12 | op). */
+const cursorLedger = (cursor: string) => Number(BigInt(cursor.split("-")[0]) >> 32n);
+
+export type WatchHandlers = {
+  transfer?: (t: Transfer) => void;
+  vault?: (e: VaultEvent & { txHash: string; ledger: number }) => void;
+  error?: (e: unknown) => void;
+};
+
 /**
  * Polls the chain for token transfers into `vault` and the vault's own events,
- * starting at `fromLedger`. Calls back once per event; returns a stop function.
+ * starting at `fromLedger`, and stops by itself once past `toLedger` if one is
+ * given. Calls back once per event; returns a stop function.
  */
 export function watch(
-  a: { vault: string; tokens: string[]; fromLedger: number; everyMs?: number },
-  on: { transfer?: (t: Transfer) => void; vault?: (e: VaultEvent & { txHash: string; ledger: number }) => void; error?: (e: unknown) => void },
+  a: { vault: string; tokens: string[]; fromLedger: number; toLedger?: number; everyMs?: number },
+  on: WatchHandlers,
 ): () => void {
   let stopped = false;
   let cursor: string | undefined;
@@ -179,6 +194,7 @@ export function watch(
           }
         }
         cursor = res.cursor || cursor;
+        if (a.toLedger != null && cursor && cursorLedger(cursor) >= a.toLedger) break;
       } catch (err) {
         on.error?.(err);
       }

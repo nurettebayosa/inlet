@@ -12,7 +12,7 @@ import {
   sessionUsable,
   type Session,
 } from "@/lib/passkey";
-import { latestLedger, watch, ChainError, type Signer } from "@/lib/chain";
+import { latestLedger, oldestLedger, watch, ChainError, type Signer, type WatchHandlers } from "@/lib/chain";
 import {
   ensureAccount,
   findVault,
@@ -35,6 +35,9 @@ import { Plus, Search, Download, External, Alert } from "@/components/icons";
 
 const PAGE_SIZE = 20;
 type Filter = "all" | "open" | "paid" | "closed";
+
+/** How far back the live watcher starts (about 2.8 hours); older payments are found by a slower catch-up. */
+const LIVE_LEDGERS = 2000;
 
 export default function Book() {
   const toast = useToast();
@@ -112,13 +115,17 @@ export default function Book() {
   // Watch the chain: a transfer naming an open invoice is recorded on the spot.
   const invoicesRef = useRef(invoices);
   invoicesRef.current = invoices;
+  const handled = useRef(new Set<string>());
   useEffect(() => {
     if (phase !== "ready" || !vault || !signer) return;
     let stop = () => {};
-    latestLedger().then((now) => {
-      stop = watch(
-        { vault, tokens: TOKENS.map((t) => t.sac), fromLedger: Math.max(1, now - 2000) },
-        {
+    let stopBack = () => {};
+    let tick: ReturnType<typeof setInterval> | undefined;
+    let cancelled = false;
+    latestLedger().then(async (now) => {
+      if (cancelled) return;
+      const tokens = TOKENS.map((t) => t.sac);
+      const on: WatchHandlers = {
           transfer: (t) => {
             if (t.toMuxedId == null) return;
             const key = t.toMuxedId.toString();
@@ -128,6 +135,9 @@ export default function Book() {
               toast(`Received ${fromStroops(t.amount, 2)} for No. ${invoiceNo(inv.id)}, less than the ${money(inv.amount, inv.token)} due.`);
               return;
             }
+            // The live watcher and the catch-up below can both see one transfer.
+            if (handled.current.has(`${t.txHash}:${key}`)) return;
+            handled.current.add(`${t.txHash}:${key}`);
             // The token's own event already proves the money arrived: stamp now,
             // then book it in the contract in the background.
             setReceived((s) => new Set(s).add(key));
@@ -174,10 +184,28 @@ export default function Book() {
               }
             });
           },
-        },
-      );
+      };
+      stop = watch({ vault, tokens, fromLedger: Math.max(1, now - LIVE_LEDGERS) }, on);
+      // While the book is open, remember how far it has watched, on this device.
+      const seenKey = `inlet:watched:${vault}`;
+      const lastSeen = Number(localStorage.getItem(seenKey)) || 0;
+      localStorage.setItem(seenKey, String(now));
+      tick = setInterval(() => latestLedger().then((l) => localStorage.setItem(seenKey, String(l)), () => {}), 30_000);
+      // Then look back over the gap since this book last watched (or the RPC's whole
+      // event window on a new device), slowly, so a payment made while the book was
+      // closed is still found without delaying live ones.
+      const oldest = await oldestLedger().catch(() => null);
+      if (cancelled || oldest == null) return;
+      const from = Math.max(oldest + 10, lastSeen - 20);
+      if (from >= now - LIVE_LEDGERS) return;
+      stopBack = watch({ vault, tokens, fromLedger: from, toLedger: now - LIVE_LEDGERS, everyMs: 3000 }, { transfer: on.transfer });
     });
-    return () => stop();
+    return () => {
+      cancelled = true;
+      clearInterval(tick);
+      stop();
+      stopBack();
+    };
   }, [phase, vault, signer, enqueue, refreshOne, toast]);
 
   async function setup() {
