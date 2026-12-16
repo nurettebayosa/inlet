@@ -749,8 +749,14 @@ code.mono {
   color: #fff;
 }
 @media (pointer: coarse) {
-  .chip {
+  .chip,
+  .link-btn {
     min-height: 44px;
+  }
+  .brand {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }
 .rows {

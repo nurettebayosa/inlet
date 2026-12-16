@@ -127,6 +127,7 @@ export default async function Receipt({
       <>
         <TopBar />
         <main className="pay">
+          <h1 className="pay-title">No receipt here</h1>
           <div className="banner bad" role="alert">
             <Alert />
             <p>

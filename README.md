@@ -160,6 +160,12 @@ Rust tests need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/
 - Mainnet and Circle USDC.
 - Webhooks for accounting tools.
 
+## Credits
+
+- Fonts: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), both SIL Open Font License 1.1; the licence texts ship next to the font files in `apps/web/app/fonts/`.
+- The logo, the stamp and every icon are drawn in code for this project. No stock or generated images.
+- Dependencies: the 94 packages the web app ships with are MIT, ISC, Apache-2.0 or BSD-3-Clause, except `caniuse-lite` (browser support data used by the build), which is CC-BY-4.0 by [caniuse.com](https://caniuse.com). Checked 17 Dec 2026 from each package's own `package.json`.
+
 ## License
 
 Apache-2.0
