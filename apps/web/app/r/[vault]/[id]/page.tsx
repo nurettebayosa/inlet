@@ -1,5 +1,5 @@
-import { StrKey, scValToNative, Address } from "@stellar/stellar-sdk";
-import { decodeDoc, decodeInvoice, docHash, vaultOps, factoryOps, invoiceAddress, type Invoice } from "@inlet/core";
+import { Asset, Operation, StrKey, scValToNative, Address } from "@stellar/stellar-sdk";
+import { decodeDoc, decodeInvoice, docHash, fromStroops, parseTransfer, vaultOps, factoryOps, invoiceAddress, type Invoice } from "@inlet/core";
 import { read, server } from "@/lib/chain";
 import { NETWORK, FACTORY, tokenBySac } from "@/lib/config";
 import { TopBar } from "@/components/TopBar";
@@ -49,6 +49,57 @@ async function paidTx(vault: string, inv: Invoice): Promise<string | null> {
   }
 }
 
+/**
+ * The token's code. Inlet's own tokens come from config. Any other token is
+ * named only if it is the Stellar Asset Contract of a classic asset (its
+ * contract id is derived from the code and issuer it reports), so a contract
+ * that merely calls itself "USDC" is not shown as USDC.
+ */
+async function tokenLabel(sac: string): Promise<{ code: string; issuer: string | null }> {
+  const known = tokenBySac(sac);
+  if (known) return { code: known.code, issuer: known.issuer };
+  try {
+    const name = scValToNative(await read(Operation.invokeContractFunction({ contract: sac, function: "name", args: [] })));
+    if (name === "native") return new Asset("XLM").contractId(NETWORK.passphrase) === sac ? { code: "XLM", issuer: null } : { code: "tokens", issuer: null };
+    const [code, issuer] = String(name).split(":");
+    if (code && issuer && new Asset(code, issuer).contractId(NETWORK.passphrase) === sac) return { code, issuer };
+  } catch {
+    // not a token contract, or not reachable: fall through
+  }
+  return { code: "tokens", issuer: null };
+}
+
+type PaymentCheck = "verified" | "mismatch" | "unavailable";
+
+/**
+ * For an invoice paid by a plain transfer, the vault only stores the hash the
+ * owner gave when recording it. Check that this transaction really moved at
+ * least the invoice amount of its token to the invoice's own W address.
+ */
+async function checkExternal(vault: string, inv: Invoice): Promise<PaymentCheck> {
+  if (!inv.externalTx) return "unavailable";
+  try {
+    const tx = await server.getTransaction(inv.externalTx);
+    if (tx.status === "NOT_FOUND") return "unavailable"; // older than the RPC's window
+    if (tx.status !== "SUCCESS") return "mismatch";
+    const toVault = new Address(vault).toScVal().toXDR("base64");
+    const res = await server.getEvents({
+      startLedger: tx.ledger,
+      endLedger: tx.ledger + 1,
+      filters: [{ type: "contract", contractIds: [inv.token], topics: [["*", "*", toVault, "*"]] }],
+      limit: 100,
+    });
+    const ok = res.events.some((e) => {
+      if (e.txHash !== inv.externalTx) return false;
+      const t = parseTransfer({ ...e, contractId: e.contractId?.toString() } as Parameters<typeof parseTransfer>[0]);
+      return !!t && t.token === inv.token && t.to === vault && t.toMuxedId === inv.id && t.amount >= inv.amount;
+    });
+    return ok ? "verified" : "mismatch";
+  } catch {
+    return "unavailable";
+  }
+}
+
 export default async function Receipt({
   params,
   searchParams,
@@ -92,18 +143,37 @@ export default async function Receipt({
   const doc = d ? decodeDoc(d) : null;
   const textMatches = doc ? (await docHash(doc)) === invoice.refHash : null;
   const paid = invoice.status === "Paid" || invoice.status === "PaidExternal";
-  const [closedAt, tx] = paid ? await Promise.all([ledgerTime(invoice.settledLedger), paidTx(vault, invoice)]) : [null, null];
-  const code = tokenBySac(invoice.token)?.code ?? "tokens";
+  const [closedAt, tx, token, check] = await Promise.all([
+    paid ? ledgerTime(invoice.settledLedger) : null,
+    paid ? paidTx(vault, invoice) : null,
+    tokenLabel(invoice.token),
+    invoice.status === "PaidExternal" ? checkExternal(vault, invoice) : Promise.resolve<PaymentCheck | null>(null),
+  ]);
+  const code = token.code;
+  const amount = `${fromStroops(invoice.amount, 2)} ${code}`;
 
   return (
     <>
       <TopBar />
       <main className="pay receipt">
         <div className="pay-sheet">
-          <ReceiptSheet vault={vault} invoice={{ ...invoice, id: invoice.id.toString(), amount: invoice.amount.toString(), due: invoice.due.toString() }} d={d ?? null} />
+          <ReceiptSheet
+            vault={vault}
+            invoice={{ ...invoice, id: invoice.id.toString(), amount: invoice.amount.toString(), due: invoice.due.toString() }}
+            d={d ?? null}
+            tokenCode={code}
+          />
         </div>
         <aside className="pay-panel">
-          {paid ? (
+          {check === "mismatch" ? (
+            <div className="banner bad" role="alert">
+              <Alert />
+              <p>
+                The vault records this invoice as paid to its address, but the payment transaction it names does not show {amount} reaching that
+                address. Do not treat this page as a receipt.
+              </p>
+            </div>
+          ) : paid ? (
             <div className="banner ok">
               <Shield />
               <p>
@@ -127,15 +197,31 @@ export default async function Receipt({
             <h1 className="pay-title">Check it yourself</h1>
             <dl className="facts">
               <dt>Amount</dt>
-              <dd>
-                {(Number(invoice.amount) / 1e7).toFixed(2)} {code}
-              </dd>
+              <dd>{amount}</dd>
+              {token.issuer && !tokenBySac(invoice.token) && (
+                <>
+                  <dt>Token issuer</dt>
+                  <dd className="mono small">{token.issuer}</dd>
+                </>
+              )}
               <dt>Status in the contract</dt>
               <dd>{invoice.status === "PaidExternal" ? "Paid to the invoice address" : invoice.status === "Paid" ? "Paid through the contract" : invoice.status}</dd>
               {invoice.payer && (
                 <>
                   <dt>Paid by</dt>
                   <dd className="mono">{invoice.payer}</dd>
+                </>
+              )}
+              {check && (
+                <>
+                  <dt>Payment check</dt>
+                  <dd>
+                    {check === "verified"
+                      ? `Verified on-chain: this transaction sent ${amount} to this invoice's address.`
+                      : check === "mismatch"
+                        ? "Failed: the transaction does not show this payment."
+                        : "Not checkable here: the transaction is older than the RPC's event window (about 7 days)."}
+                  </dd>
                 </>
               )}
               {tx && (

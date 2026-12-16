@@ -453,6 +453,10 @@ p {
 .stamp-zone {
   position: relative;
 }
+/* Room for the stamp even when the link carries no work lines. */
+.stamp-zone.paid {
+  min-height: 160px;
+}
 .stamp {
   position: absolute;
   left: 50%;

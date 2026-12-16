@@ -27,5 +27,6 @@ Guide for coding agents and reviewers working in this repository.
 - `record_external` stays owner-only (see README, "Design decisions").
 - The invoice's `ref_hash` is `docHash(doc)` from `packages/core/src/doc.ts`: SHA-256 of canonical JSON. Change both sides together.
 - The pay page and the receipt only serve vaults for which `factory.vault_of(vault.owner()) == vault`, and the pay page refuses tokens outside `TOKENS`. Keep both checks when adding pages that read or call a vault from a URL.
-- The relayer must stay allowlisted: it pays fees with a server key for whatever it accepts.
+- The relayer must stay allowlisted: it pays fees with a server key for whatever it accepts. It must also keep refusing authorization entries its own key would cover (source-account credentials, or credentials naming the sponsor), checked before simulation and on the assembled transaction: `sponsorAuthRefusal` in `packages/core/src/relay.ts`, tested in `packages/core/test/relay.test.ts`.
+- A receipt for a `PaidExternal` invoice checks the recorded transaction against the token's transfer event (token, amount, `to_muxed_id`) and says whether it verified; keep that check if the receipt changes.
 - Testnet only. Do not add mainnet configuration or real keys. `apps/web/.env.local` is gitignored and holds only the testnet faucet issuer.

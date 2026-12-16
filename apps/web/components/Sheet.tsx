@@ -59,10 +59,13 @@ export function Sheet({
   doc,
   showPayin = true,
   landing = false,
+  tokenCode,
   children,
 }: {
   vault: string;
   invoice: Invoice;
+  /** The token's code when the page has looked it up (tokens outside Inlet's list). */
+  tokenCode?: string;
   doc: InvoiceDoc | null;
   showPayin?: boolean;
   landing?: boolean;
@@ -71,7 +74,7 @@ export function Sheet({
   const w = invoiceAddress(vault, invoice.id);
   const paidAt = useLedgerDate(invoice.settledLedger || undefined);
   const paid = invoice.status === "Paid" || invoice.status === "PaidExternal";
-  const code = tokenBySac(invoice.token)?.code ?? "tokens";
+  const code = tokenCode ?? tokenBySac(invoice.token)?.code ?? "tokens";
   return (
     <article
       className={`sheet${landing ? " thud" : ""}`}
@@ -103,8 +106,8 @@ export function Sheet({
         </div>
       </dl>
 
-      {/* The stamp lands over the work and the total, as it would on paper. */}
-      <div className="stamp-zone">
+      {/* The stamp lands over the work lines, as it would on paper, and never over the total. */}
+      <div className={`stamp-zone${paid ? " paid" : ""}`}>
         {paid && (
           <Stamp
             landing={landing}
@@ -132,11 +135,11 @@ export function Sheet({
             </tbody>
           </table>
         )}
+      </div>
 
-        <div className="total">
-          <span>Total</span>
-          <span className="amount">{money(invoice.amount, invoice.token)}</span>
-        </div>
+      <div className="total">
+        <span>Total</span>
+        <span className="amount">{`${fromStroops(invoice.amount, 2)} ${code}`}</span>
       </div>
 
       {doc?.note && <p style={{ marginBottom: "var(--s5)" }}>{doc.note}</p>}

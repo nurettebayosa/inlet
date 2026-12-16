@@ -66,7 +66,7 @@ npm run web                                     # http://localhost:3100
 - `/try`: both sides of one payment side by side. It sets up test accounts and a sample invoice; pay on the left and watch the invoice on the right get stamped, about 4 to 6 seconds after you press send.
 - `/book`: your invoice book. Sign up with a passkey, or use a test account kept in the browser. Create an invoice, copy its pay link, and withdraw what your paid invoices brought in.
 - `/pay/<vault>/<id>`: what the client sees. Pay with Freighter, with a test account, or send from another wallet to the `W` address.
-- `/r/<vault>/<id>`: a public receipt read from the contract, with the command to check it yourself.
+- `/r/<vault>/<id>`: a public receipt read from the contract, with the command to check it yourself. For a payment made to the `W` address, the receipt also checks that the recorded transaction really moved the invoice amount of that token to that invoice's address, and says so (or says it can't check a transaction older than the RPC's window).
 
 When a transfer naming an open invoice reaches the vault, the book stamps that invoice paid as soon as the event is seen, then records it in the contract in the background.
 
