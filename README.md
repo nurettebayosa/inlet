@@ -84,7 +84,7 @@ Asking for the passkey on every invoice would be tiring, and the book has to rec
 
 The account enforces the device rule (one contract, until it expires). Asking for the passkey on `withdraw` and `refund` is the app's choice: a rule cannot tell one vault function from another, so a stolen device key could still call them until the rule expires. The kit and the account contracts are unaudited, which is one more reason this stays on testnet.
 
-The relayer only pays for Inlet's own traffic: deploying a smart account of the expected build, and calls on the factory, on vaults and on smart accounts of that build, at most 40 requests per address per 10 minutes. It uses `INLET_SPONSOR_SECRET` when set. Without it, it funds a fresh testnet account from Friendbot the first time it relays, so passkeys work from a clean clone.
+The relayer only pays for Inlet's own traffic: deploying a smart account of the expected build, and calls on the factory, on vaults and on smart accounts of that build, at most 40 requests per address per 10 minutes. It never authorizes anything itself: a call is refused if any authorization entry uses source-account credentials (which the sponsor's signature would cover) or names the sponsor's own account, both in what the client sent and in the assembled transaction (`sponsorAuthRefusal` in `packages/core/src/relay.ts`, with tests). The resource fee is capped at 1 XLM. It uses `INLET_SPONSOR_SECRET` when set. Without it, it funds a fresh testnet account from Friendbot the first time it relays, so passkeys work from a clean clone.
 
 ### Test USDC
 
@@ -137,8 +137,8 @@ Rust tests need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/
 
 - 23 vault tests: both payment paths, auth, wrong, late and double payments, a direct transfer to the `W` address carrying `to_muxed_id`, one deposit unable to settle two invoices, a muxed payer refused where a plain address is required, paging through 120 invoices, and a property test that booked funds never exceed the vault's balance whatever sequence of calls is made.
 - 4 factory tests: ownership, one vault per owner, predicted address, signature required.
-- 19 TypeScript tests, including parsing events captured from the testnet vault.
-- The suites were checked by breaking the code on purpose: disabling the funds check in `record_external` fails 3 tests; flipping the byte order of the invoice id in `W` addresses fails 3.
+- 24 TypeScript tests, including parsing events captured from the testnet vault, and the relayer refusing authorization entries that would make its sponsor account sign or pay (with a real passkey entry from testnet that it must let through).
+- The suites were checked by breaking the code on purpose: disabling the funds check in `record_external` fails 3 tests; flipping the byte order of the invoice id in `W` addresses fails 3; letting source-account entries through the relayer fails 2.
 
 ## Design decisions and limits
 

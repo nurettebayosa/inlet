@@ -1,4 +1,5 @@
 import { Address, Keypair, Operation, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { authEntriesOf, sponsorAuthRefusal } from "@inlet/core";
 import { NETWORK, FACTORY, VAULT_WASM_HASH, SMART_ACCOUNT } from "@/lib/config";
 
 /**
@@ -9,12 +10,14 @@ import { NETWORK, FACTORY, VAULT_WASM_HASH, SMART_ACCOUNT } from "@/lib/config";
  *
  * It only pays for Inlet's own traffic: deploying a smart account of the
  * expected build, and calls on Inlet's factory, on vaults, and on smart
- * accounts of that build. It refuses calls above a testnet-sized resource fee
+ * accounts of that build. It refuses any call that its own account would have
+ * to authorize (source-account credentials, or its address as a party), and
+ * any call that needs authorization the client did not sign. It refuses calls above a testnet-sized resource fee
  * and limits each client address to RATE_MAX requests per RATE_WINDOW_MS. It never signs for the
  * wallet: the authorization entries arrive already signed by the passkey or
  * the book's session key, and the network checks them.
  */
-const MAX_RESOURCE_FEE = 50_000_000n; // 5 XLM, far above what Inlet's calls use
+const MAX_RESOURCE_FEE = 10_000_000n; // 1 XLM, well above what Inlet's calls use
 const RATE_MAX = 40;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const server = new rpc.Server(NETWORK.rpcUrl);
@@ -111,7 +114,7 @@ export async function POST(req: Request) {
   }
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
   if (overLimit(ip)) return fail(429, "Too many requests from this address. Wait a few minutes.", "POOL_CAPACITY");
-  const why = await refusal(func);
+  const why = (await refusal(func)) ?? sponsorAuthRefusal(auth, key.publicKey());
   if (why) return fail(403, why, "UNAUTHORIZED");
 
   // One transaction at a time from this server, so the sponsor's sequence numbers never collide.
@@ -129,8 +132,14 @@ async function relay(sponsor: Keypair, func: xdr.HostFunction, auth: xdr.Soroban
   const sim = await server.simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(sim)) return fail(400, sim.error.split("\n")[0], "SIMULATION_FAILED");
   if (BigInt(sim.minResourceFee) > MAX_RESOURCE_FEE) return fail(400, "This call costs more than the testnet sponsor allows.", "FEE_LIMIT_EXCEEDED");
+  if (auth.length === 0 && (sim.result?.auth.length ?? 0) > 0) {
+    return fail(403, "This call needs an authorization signed by the wallet.", "UNAUTHORIZED");
+  }
 
   const ready = rpc.assembleTransaction(tx, sim).build();
+  // Assembly can add simulated entries; check what will actually be signed.
+  const late = sponsorAuthRefusal(authEntriesOf(ready), sponsor.publicKey());
+  if (late) return fail(403, late, "UNAUTHORIZED");
   ready.sign(sponsor);
   const sent = await server.sendTransaction(ready);
   if (sent.status === "ERROR") return fail(400, "The network rejected the transaction.", "ONCHAIN_FAILED");
