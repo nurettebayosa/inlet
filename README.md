@@ -4,6 +4,8 @@
 
 ![The /try page: the client pays on the left, and the freelancer's copy stamps itself PAID on the right](docs/split-screen-paid.png)
 
+**Demo video (1:56):** https://youtu.be/_stCCsjiXvI · **Live (testnet):** https://inlet-mauve.vercel.app
+
 Built for Stellar Hacks: Full Orbit. **Testnet only.** The test USDC used here is issued by an Inlet testnet account, not by Circle.
 
 ## Who it is for
