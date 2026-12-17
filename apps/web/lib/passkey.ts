@@ -47,6 +47,8 @@ export function getKit(): SmartAccountKit {
     webauthnVerifierAddress: SMART_ACCOUNT.webauthnVerifier,
     ed25519VerifierAddress: SMART_ACCOUNT.ed25519Verifier,
     relayerUrl: `${location.origin}/api/relay`,
+    // Mercury, passed through Inlet's server, which fills in a wallet birth Mercury did not record (see /api/indexer).
+    indexerUrl: `${location.origin}/api/indexer`,
     storage: new LocalStorageAdapter("inlet:passkey"),
   });
   return kit;
