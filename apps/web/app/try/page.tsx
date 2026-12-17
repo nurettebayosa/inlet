@@ -1,12 +1,16 @@
 "use client";
 import { useState } from "react";
-import { docHash, encodeDoc, toStroops, type InvoiceDoc } from "@inlet/core";
+import { docHash, encodeDoc, invoiceAddress, toStroops, type InvoiceDoc } from "@inlet/core";
 import { TOKENS } from "@/lib/config";
 import { deviceSigner } from "@/lib/signers";
 import { ensureAccount, ensureToken, findVault, createVault, createInvoice } from "@/lib/flows";
 import { saveDoc } from "@/lib/store";
 import { TopBar } from "@/components/TopBar";
-import { Alert, Check } from "@/components/icons";
+import { Alert, Check, Wallet } from "@/components/icons";
+import { Stamp } from "@/components/Stamp";
+
+// The landing page's sample vault: the preview shows a real W address shape, not a made-up string.
+const PREVIEW_W = invoiceAddress("CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K", 2n);
 
 const SAMPLE: InvoiceDoc = {
   v: 1,
@@ -102,6 +106,7 @@ export default function Try() {
             This opens both sides of one payment side by side: the client's pay page and the freelancer's invoice book. On the left the
             client sends a plain USDC transfer to the invoice's own address, with no memo. On the right the invoice stamps itself paid.
           </p>
+          {done.length === 0 && !step && <Preview />}
           <p className="hint">Testnet. It creates test accounts in this browser and a sample invoice for 225.00 test USDC. About 15 seconds.</p>
           {done.length > 0 && (
             <ol className="setup-steps" aria-label="Setup so far">
@@ -132,5 +137,39 @@ export default function Try() {
         </div>
       </main>
     </>
+  );
+}
+
+/** What the split screen will show, drawn in code so the result is visible before anything is sent. */
+function Preview() {
+  return (
+    <figure className="try-preview" aria-label="Preview: the client sends 225.00 USDC to the invoice's address with no memo, and the invoice is stamped paid">
+      <div className="tp-side" aria-hidden="true">
+        <p className="try-label">The client</p>
+        <div className="tp-card">
+          <p className="tp-row">
+            <Wallet /> Send <b>225.00 USDC</b>
+          </p>
+          <p className="tp-k">To</p>
+          <p className="tp-addr">
+            {PREVIEW_W.slice(0, 4)} {PREVIEW_W.slice(4, 8)} … <span className="id-part">{PREVIEW_W.slice(-8)}</span>
+          </p>
+          <p className="tp-k">Memo</p>
+          <p className="tp-memo">none</p>
+        </div>
+      </div>
+      <span className="tp-arrow" aria-hidden="true">
+        →
+      </span>
+      <div className="tp-side" aria-hidden="true">
+        <p className="try-label">The freelancer</p>
+        <div className="tp-card tp-sheet">
+          <p className="tp-no">Invoice No. 0002</p>
+          <p className="tp-k">Northwind Studio GmbH</p>
+          <p className="tp-total">225.00 USDC</p>
+          <Stamp />
+        </div>
+      </div>
+    </figure>
   );
 }

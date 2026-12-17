@@ -683,6 +683,108 @@ code.mono {
   }
 }
 
+/* /try: a code-drawn preview of the split screen, shown before anything is sent */
+.try-preview {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--s2);
+}
+.tp-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.tp-side .tp-card {
+  align-self: stretch;
+  flex: 1;
+}
+.try-preview .try-label {
+  display: inline-block;
+  margin: 0 0 var(--s1);
+  padding: 2px var(--s2);
+  font-size: var(--t-xs);
+  border-radius: 3px;
+}
+.tp-card {
+  position: relative;
+  background: var(--paper-shade);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: var(--s3);
+  min-height: 132px;
+  font-size: var(--t-sm);
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.tp-card p {
+  margin: 0;
+}
+.tp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2) !important;
+}
+.tp-row svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.tp-k {
+  color: var(--muted);
+  font-size: var(--t-xs);
+}
+.tp-addr {
+  font-family: var(--mono);
+  font-size: var(--t-xs);
+  word-break: break-all;
+}
+.tp-addr .id-part {
+  color: var(--stamp);
+  font-weight: 700;
+}
+.tp-memo {
+  font-style: italic;
+}
+.tp-sheet {
+  background: var(--paper);
+  box-shadow: var(--sheet-shadow);
+  border-color: transparent;
+}
+.tp-no {
+  font-weight: 800;
+}
+.tp-total {
+  font-weight: 800;
+  font-size: var(--t-lg);
+  margin-top: var(--s2) !important;
+}
+.tp-sheet .stamp {
+  width: min(40%, 124px);
+  left: auto;
+  right: 4%;
+  top: auto;
+  bottom: 6%;
+  transform: none;
+}
+.tp-arrow {
+  align-self: center;
+  color: var(--muted);
+  font-size: var(--t-lg);
+}
+@media (max-width: 420px) {
+  .try-preview {
+    grid-template-columns: 1fr;
+  }
+  .tp-arrow {
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}
+
 /* ---------- invoice book (dashboard) ---------- */
 .book {
   display: grid;
