@@ -9,8 +9,8 @@ import { TopBar } from "@/components/TopBar";
 import { Alert, Check, Wallet } from "@/components/icons";
 import { Stamp } from "@/components/Stamp";
 
-// The landing page's sample vault: the preview shows a real W address shape, not a made-up string.
-const PREVIEW_W = invoiceAddress("CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K", 2n);
+// The landing page's sample vault, invoice No. 1: the preview shows a real W address, not a made-up string.
+const PREVIEW_W = invoiceAddress("CBS6CRUGJN4AW3HNTKO7CFG4QNVD3HVM6XA3AART4H77LW7EW2F5JV5K", 1n);
 
 const SAMPLE: InvoiceDoc = {
   v: 1,
@@ -164,7 +164,7 @@ function Preview() {
       <div className="tp-side" aria-hidden="true">
         <p className="try-label">The freelancer</p>
         <div className="tp-card tp-sheet">
-          <p className="tp-no">Invoice No. 0002</p>
+          <p className="tp-no">Invoice No. 0001</p>
           <p className="tp-k">Northwind Studio GmbH</p>
           <p className="tp-total">225.00 USDC</p>
           <Stamp />
