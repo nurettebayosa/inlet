@@ -10,6 +10,7 @@ import {
   connectPasskeyWallet,
   grantVaultSession,
   sessionUsable,
+  isUnverifiedWallet,
   type Session,
 } from "@/lib/passkey";
 import { latestLedger, oldestLedger, watch, ChainError, type Signer, type WatchHandlers } from "@/lib/chain";
@@ -246,7 +247,13 @@ export default function Book() {
       }
       setPhase("ready");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(
+        existing && isUnverifiedWallet(e)
+          ? "This browser cannot open that passkey's book yet. The public wallet indexer has not recorded how the wallet was created, and Inlet will not open a wallet it cannot verify. Open Inlet in the browser where you signed up, or sign up again here (it is testnet)."
+          : e instanceof Error
+            ? e.message
+            : String(e),
+      );
       setPhase("error");
     }
   }

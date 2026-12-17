@@ -10,6 +10,8 @@ import {
   createEd25519Signer,
   createCallContractContext,
   LEDGERS_PER_DAY,
+  SmartAccountError,
+  SmartAccountErrorCode,
 } from "smart-account-kit";
 import { NETWORK, SMART_ACCOUNT } from "./config";
 import type { Signer } from "./chain";
@@ -75,6 +77,13 @@ export async function connectPasskeyWallet(prompt = false): Promise<Session | nu
   saveSession(s);
   return s;
 }
+
+/**
+ * On a browser with no record of the wallet, the kit asks the public indexer how the wallet was born
+ * and refuses it if that record is missing. Seen on testnet 17 Dec 2026 (Mercury: "missing_birth").
+ */
+export const isUnverifiedWallet = (e: unknown) =>
+  e instanceof SmartAccountError && e.code === SmartAccountErrorCode.WALLET_PROVENANCE_UNVERIFIED;
 
 /**
  * Passkey approves a rule letting a new device key call `vault` for 30 days.
