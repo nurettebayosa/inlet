@@ -129,6 +129,8 @@ Without `gh`, `https://api.github.com/repos/nurettebayosa/inlet/attestations/sha
 
 Everything is also in [`deployments/testnet.json`](deployments/testnet.json).
 
+Testnet is wiped to its first ledger a few times a year. SDF's [network page](https://developers.stellar.org/docs/networks) lists no more resets for 2026 and announces each one at least two weeks ahead. After a reset, the IDs and transactions above no longer exist on chain; the v0.1.1 release files, their attestations and the hashes in this table still show which code ran.
+
 ![A public receipt: every line on the right is read from the vault contract, with the command to read the same record yourself](docs/public-receipt.png)
 
 ## Repository
