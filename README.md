@@ -35,11 +35,11 @@ A client can pay in two ways:
 1. **From a wallet or exchange**: a plain token `transfer` to the `W` address. The vault is not called. The token's own `transfer` event carries `to_muxed_id = 2`, and Inlet's book (or anyone watching the chain) matches it to invoice No. 2 within seconds. The freelancer's book then calls `record_external`, which only succeeds if the vault really holds that much money not yet booked to another invoice.
 2. **Through the pay page**: `pay(invoice, from, amount)`. The contract pulls exactly the invoice amount and closes the invoice in the same transaction, with the payer recorded on-chain.
 
-Can clients send to a `W` address today? Protocol 30 is live on mainnet and testnet (Horizon reported `current_protocol_version: 30` for both on 15 Dec 2026), and [Freighter 5.52.0](https://github.com/stellar/freighter/releases/tag/5.52.0) (7 Nov 2026) added "Send to muxed contract (W) addresses". Exchanges still have to add withdrawals to `W` addresses; until a client's exchange does, the pay page's `pay()` path works with any Stellar wallet.
+Can clients send to a `W` address today? Protocol 30 is live on mainnet and testnet (Horizon reported `current_protocol_version: 30` for both on 15 Dec 2026), and [Freighter 5.52.0](https://github.com/stellar/freighter/releases/tag/5.52.0) (7 Nov 2026; the wallet is now called Varial) added "Send to muxed contract (W) addresses". Exchanges still have to add withdrawals to `W` addresses; until a client's exchange does, the pay page's `pay()` path works with any Stellar wallet.
 
 The invoice text (who bills whom, for what) is never stored by Inlet. It travels inside the pay link, and its SHA-256 is the invoice's `ref_hash` on-chain. The pay page checks the text in the link against that fingerprint and warns the client if anyone edited it. There is no database.
 
-## Try it
+## How to run
 
 **Live on testnet: https://inlet-mauve.vercel.app**
 
@@ -175,6 +175,10 @@ Rust tests need the [Stellar CLI](https://developers.stellar.org/docs/tools/cli/
 - Cash-out through a SEP-24 anchor.
 - Mainnet and Circle USDC.
 - Webhooks for accounting tools.
+
+## Built during Full Orbit
+
+All of this repository was written during the hackathon. The first commit is `94e7b2a` at 14 Dec 2026, 16:49 UTC, after submissions opened (14 Dec, 16:00 UTC); `git log --reverse` shows the whole history. The contracts were deployed from the attested release v0.1.1 (see [Verified build](#verified-build-sep-55)).
 
 ## Credits
 

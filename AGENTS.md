@@ -2,7 +2,7 @@
 
 Guide for coding agents and reviewers working in this repository.
 
-## Run
+## How to run
 
 - `npm install` once (Node 22.18+; TypeScript runs through Node's type stripping, no build step).
 - `npm run demo`: the whole flow on testnet in about a minute. Needs network access only.
