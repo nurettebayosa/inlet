@@ -8,6 +8,15 @@
 
 Built for Stellar Hacks: Full Orbit. **Testnet only.** The test USDC used here is issued by an Inlet testnet account, not by Circle.
 
+## For judges: where each criterion lives
+
+| Criterion | Check it here |
+|---|---|
+| Working product | [One command, in a terminal](#one-command-in-a-terminal): `npm run demo` runs the whole flow on testnet in about a minute; [On-chain (testnet)](#on-chain-testnet) lists the contract IDs and both payment transactions |
+| Innovation | [How it works](#how-it-works): one pay-in `W` address per invoice (CAP-84, Protocol 30), so no memo and no contract per invoice |
+| Market fit | [Who it is for](#who-it-is-for): freelancers billing abroad from countries card processors leave out |
+| Code quality | [Tests](#tests) (27 Rust, 29 TypeScript, each suite checked by breaking the code on purpose), [Verified build (SEP-55)](#verified-build-sep-55), [Design decisions and limits](#design-decisions-and-limits) |
+
 ## Who it is for
 
 Freelancers in countries that card processors leave out. Stripe accounts in Indonesia, for example, [do not support cross-border transactions](https://support.stripe.com/questions/supported-payment-methods-currencies-and-businesses-for-stripe-accounts-in-indonesia), so an Indonesian illustrator cannot bill a studio in Germany through Stripe. Stablecoins fix the rails. What breaks next is matching: invoicing tools on Stellar match payments by memo, and the day a client forgets the memo the money lands with no invoice attached.
@@ -92,6 +101,8 @@ The relayer only pays for Inlet's own traffic: deploying a smart account of the 
 
 The test-USDC faucet needs the issuer's secret in `INLET_USDC_ISSUER_SECRET`. Without it, create invoices in XLM instead; everything else works the same.
 
+![npm run demo: the whole flow on testnet, including a plain wallet transfer to a W address matched to its invoice in 4.0 s](docs/npm-run-demo.png)
+
 ## On-chain (testnet)
 
 | What | ID |
@@ -117,6 +128,8 @@ gh attestation verify factory.wasm --repo nurettebayosa/inlet
 Without `gh`, `https://api.github.com/repos/nurettebayosa/inlet/attestations/sha256:<hash>` answers without a login. This shows which workflow run built the code on chain, from which commit. It is not an audit.
 
 Everything is also in [`deployments/testnet.json`](deployments/testnet.json).
+
+![A public receipt: every line on the right is read from the vault contract, with the command to read the same record yourself](docs/public-receipt.png)
 
 ## Repository
 
