@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   const secret = process.env.INLET_USDC_ISSUER_SECRET;
   if (!secret) return Response.json({ error: "The faucet is not configured on this server." }, { status: 503 });
 
-  const { address } = await req.json().catch(() => ({}));
+  const { address } = (await req.json().catch(() => null)) ?? {};
   if (typeof address !== "string" || !StrKey.isValidEd25519PublicKey(address)) {
     return Response.json({ error: "Send a testnet account address (G...)." }, { status: 400 });
   }
