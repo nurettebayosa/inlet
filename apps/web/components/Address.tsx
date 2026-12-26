@@ -24,18 +24,26 @@ export function Address({ value, label = "Copy address" }: { value: string; labe
 
 export function CopyButton({ text, label, className = "btn quiet small" }: { text: string; label: string; className?: string }) {
   const [done, setDone] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   return (
     <button
       type="button"
       className={className}
+      style={blocked ? { userSelect: "text", whiteSpace: "normal", overflowWrap: "anywhere", textAlign: "left" } : undefined}
       onClick={async () => {
-        await navigator.clipboard.writeText(text);
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          setBlocked(true); // the browser refused: show the text, so it can be copied by hand
+          return;
+        }
+        setBlocked(false);
         setDone(true);
         setTimeout(() => setDone(false), 1600);
       }}
     >
       {done ? <Check /> : <Copy />}
-      <span aria-live="polite">{done ? "Copied" : label}</span>
+      <span aria-live="polite">{done ? "Copied" : blocked ? `Copying is blocked here. Select it: ${text}` : label}</span>
     </button>
   );
 }
